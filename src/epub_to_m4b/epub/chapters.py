@@ -241,10 +241,10 @@ def map_toc_to_spine(
 
 class _HrefLookup:
     """Spine index by TOC href. A TOC path names the spine path equal to it,
-    else the one spine path that ends in it or that it ends in, so a TOC whose
-    hrefs are relative to another folder still finds its documents
-    (``part1/index.xhtml`` for ``Text/part1/index.xhtml``). A path that
-    matches two spine paths names neither. Within the document, a fragment
+    else the one spine path sharing the most trailing segments with it, at
+    least the file name, so a TOC whose hrefs are relative to another folder
+    still finds its documents (``part1/index.xhtml`` for
+    ``Text/part1/index.xhtml``). A tie names neither. Within the document, a fragment
     finds the piece ``split_at_anchors`` cut there, else its first piece."""
 
     def __init__(self, docs: Sequence[SpineDoc]) -> None:
@@ -268,11 +268,23 @@ class _HrefLookup:
         return self._index.get(path + sep + fragment, self._index[path])
 
     def _spine_path(self, path: str) -> str | None:
-        if path in self._paths:
+        if path in self._index:
             return path
 
-        matches = [p for p in self._paths if p.endswith(f"/{path}") or path.endswith(f"/{p}")]
-        return matches[0] if len(matches) == 1 else None
+        shared = {p: _shared_tail(p, path) for p in self._paths}
+        best = max(shared.values(), default=0)
+        matches = [p for p, n in shared.items() if n == best]
+        return matches[0] if best and len(matches) == 1 else None
+
+
+def _shared_tail(a: str, b: str) -> int:
+    """How many trailing path segments ``a`` and ``b`` have in common."""
+    n = 0
+    for x, y in zip(reversed(a.split("/")), reversed(b.split("/")), strict=False):
+        if x != y:
+            break
+        n += 1
+    return n
 
 
 def _norm_href(href: str) -> str:

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+import pytest
+
 from epub_to_m4b.book import Chapter, Paragraph, ParagraphKind
 from epub_to_m4b.epub.chapters import (
     SpineDoc,
@@ -102,6 +104,21 @@ def test_toc_relative_to_another_folder_resolves_shared_file_names() -> None:
         [one, two], toc(("One", "p1/index.xhtml"), ("Two", "p2/index.xhtml")), TITLE
     )
     assert titles(chapters) == ["One", "Two"]
+
+
+@pytest.mark.parametrize(
+    ("spine", "target"),
+    [
+        (["index.xhtml", "Text/p1/index.xhtml"], "p1/index.xhtml"),  # most shared segments
+        (["cover.xhtml", "xhtml/ch1.xhtml"], "Text/ch1.xhtml"),  # file name only
+        (["cover.xhtml", "Text/ch1.xhtml"], "OEBPS/Text/ch1.xhtml"),  # TOC path longer
+    ],
+)
+def test_toc_path_resolves_to_the_closest_spine_path(spine: list[str], target: str) -> None:
+    docs = [doc(f"d{i}", (f"T{i}", H), LONG, href=h) for i, h in enumerate(spine)]
+    chapters = build_chapters(docs, toc(("Front", spine[0]), ("Target", target)), TITLE)
+    assert titles(chapters) == ["Front", "Target"]
+    assert chapters[1].source_ids == ("d1",)
 
 
 def test_file_name_shared_by_two_paths_resolves_neither() -> None:

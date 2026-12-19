@@ -249,8 +249,9 @@ class _HrefLookup:
     else the one spine path sharing the most trailing segments with it, at
     least the file name, so a TOC whose hrefs are relative to another folder
     still finds its documents (``part1/index.xhtml`` for
-    ``Text/part1/index.xhtml``). A tie names neither, and so does a best match
-    in ``dropped``: paths of spine docs left out of ``docs``. Within the document, a fragment
+    ``Text/part1/index.xhtml``). A tie names neither, and so does a path
+    closer to one in ``dropped`` (spine docs left out of ``docs``) than to any
+    kept doc. Within the document, a fragment
     finds the piece ``split_at_anchors`` cut there, else its first piece."""
 
     def __init__(self, docs: Sequence[SpineDoc], dropped: Sequence[str] = ()) -> None:
@@ -281,10 +282,12 @@ class _HrefLookup:
         if path in self._dropped:
             return None
 
-        shared = {p: _shared_tail(p, path) for p in (*self._paths, *self._dropped)}
+        shared = {p: _shared_tail(p, path) for p in self._paths}
         best = max(shared.values(), default=0)
         matches = [p for p, n in shared.items() if n == best]
-        if not best or len(matches) != 1 or matches[0] in self._dropped:
+        # A dropped doc closer than every kept one is what the entry names.
+        closer_dropped = any(_shared_tail(p, path) > best for p in self._dropped)
+        if not best or len(matches) != 1 or closer_dropped:
             return None
 
         return matches[0]

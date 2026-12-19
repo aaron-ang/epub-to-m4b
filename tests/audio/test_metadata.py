@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from epub_to_m4b.audio.metadata import build_ffmetadata
-from epub_to_m4b.book import Book, Chapter
+from e2audiobook.audio.metadata import build_ffmetadata
+from e2audiobook.book import Book, Chapter
 from tests.helpers import make_book
 
 

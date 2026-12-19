@@ -14,11 +14,11 @@ import httpx
 import numpy as np
 import pytest
 
-from epub_to_m4b.book import AudioClip
-from epub_to_m4b.tts import guard
-from epub_to_m4b.tts.breeze import BreezeConfig, BreezeEngine
-from epub_to_m4b.tts.http import TTSError
-from epub_to_m4b.tts.sidecar import SidecarPolicy
+from e2audiobook.book import AudioClip
+from e2audiobook.tts import guard
+from e2audiobook.tts.breeze import BreezeConfig, BreezeEngine
+from e2audiobook.tts.http import TTSError
+from e2audiobook.tts.sidecar import SidecarPolicy
 
 _SAMPLE_RATE = 24000
 _FRAME_RATE = 12.5
@@ -485,7 +485,7 @@ def test_token_cap_clamped_to_server_max_new_tokens(
     # The fake server's clips are short for 100 chars; keep the short check out of it.
     no_short = guard.RunawayPolicy(min_chars=1000)
     engine = BreezeEngine(_config(tmp_path, batch_size=1), transport=transport, runaway=no_short)
-    with caplog.at_level(logging.DEBUG, logger="epub_to_m4b.tts.breeze"):
+    with caplog.at_level(logging.DEBUG, logger="e2audiobook.tts.breeze"):
         engine.synthesize(texts)
     engine.close()
 

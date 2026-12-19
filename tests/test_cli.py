@@ -10,14 +10,14 @@ from typing import ClassVar
 
 import pytest
 
-from epub_to_m4b import __version__, cli
-from epub_to_m4b.book import AudioClip
-from epub_to_m4b.cli import build_parser, main
-from epub_to_m4b.config import AppConfig
-from epub_to_m4b.errors import EpubToM4bError
-from epub_to_m4b.tts.base import TTSEngine
-from epub_to_m4b.tts.http import TTSError
-from epub_to_m4b.tts.registry import create_engine
+from e2audiobook import __version__, cli
+from e2audiobook.book import AudioClip
+from e2audiobook.cli import build_parser, main
+from e2audiobook.config import AppConfig
+from e2audiobook.errors import EpubToM4bError
+from e2audiobook.tts.base import TTSEngine
+from e2audiobook.tts.http import TTSError
+from e2audiobook.tts.registry import create_engine
 from tests.conftest import build_epub
 
 
@@ -62,7 +62,7 @@ def test_dump_text_normalized_prints_each_paragraph_normalized_in_one_call(
         calls.append(texts)
         return [f"<{i}>" for i in range(len(texts))]
 
-    monkeypatch.setattr("epub_to_m4b.cli.normalize_all", fake_normalize_all)
+    monkeypatch.setattr("e2audiobook.cli.normalize_all", fake_normalize_all)
     assert main(["dump-text", str(tiny_epub), "--normalized"]) == 0
     printed = [
         line.removeprefix("# ")
@@ -175,7 +175,7 @@ def clean_package_logger() -> Iterator[logging.Logger]:
     ``main()`` attaches a stderr handler once per process; without this reset an
     earlier test's call would have bound it to that test's captured stream.
     """
-    package_logger = logging.getLogger("epub_to_m4b")
+    package_logger = logging.getLogger("e2audiobook")
     saved = (list(package_logger.handlers), package_logger.level)
     package_logger.handlers.clear()
     package_logger.setLevel(logging.NOTSET)
@@ -196,7 +196,7 @@ def test_main_attaches_one_info_handler_to_package_logger(
     assert len(clean_package_logger.handlers) == 1
 
     capsys.readouterr()
-    logging.getLogger("epub_to_m4b.tts.breeze").info("Breeze %s", "runaway clip recovered")
+    logging.getLogger("e2audiobook.tts.breeze").info("Breeze %s", "runaway clip recovered")
     assert capsys.readouterr().err == "Breeze runaway clip recovered\n"
 
 
@@ -226,8 +226,8 @@ def test_convert_tts_error_after_retries_errors_cleanly(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr("epub_to_m4b.cli.require_ffmpeg", lambda: None)
-    monkeypatch.setattr("epub_to_m4b.cli.create_engine", lambda _name, _config: _ExplodingEngine())
+    monkeypatch.setattr("e2audiobook.cli.require_ffmpeg", lambda: None)
+    monkeypatch.setattr("e2audiobook.cli.create_engine", lambda _name, _config: _ExplodingEngine())
     out_dir = tmp_path / "out"
     code = main(["convert", str(tiny_epub), "--engine", "silence", "-o", str(out_dir)])
     assert code == 1
@@ -243,9 +243,9 @@ def test_convert_keyboard_interrupt_propagates(
         def synthesize(self, texts: Sequence[str]) -> list[AudioClip]:
             raise KeyboardInterrupt
 
-    monkeypatch.setattr("epub_to_m4b.cli.require_ffmpeg", lambda: None)
+    monkeypatch.setattr("e2audiobook.cli.require_ffmpeg", lambda: None)
     monkeypatch.setattr(
-        "epub_to_m4b.cli.create_engine", lambda _name, _config: _InterruptingEngine()
+        "e2audiobook.cli.create_engine", lambda _name, _config: _InterruptingEngine()
     )
     with pytest.raises(KeyboardInterrupt):
         main(["convert", str(tiny_epub), "--engine", "silence", "-o", str(tmp_path / "out")])
@@ -326,7 +326,7 @@ def counting(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[_CountingEng
             made.append(engine)
             return engine
 
-        monkeypatch.setattr("epub_to_m4b.cli.create_engine", factory)
+        monkeypatch.setattr("e2audiobook.cli.create_engine", factory)
         return made
 
     return install
@@ -426,7 +426,7 @@ def test_convert_batch_skips_a_book_that_fails_with_an_os_error(
             raise OSError("No space left on device")
         real_write_vtt(cues, path)
 
-    monkeypatch.setattr("epub_to_m4b.cli.write_vtt", write_vtt)
+    monkeypatch.setattr("e2audiobook.cli.write_vtt", write_vtt)
     first = build_epub(tmp_path / "a.epub", title="First Book")
     second = build_epub(tmp_path / "b.epub", title="Second Book")
     assert _convert(first, second, out_dir=tmp_path / "out") == 1

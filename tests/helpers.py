@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from epub_to_m4b.book import Book, Chapter
+from e2audiobook.book import Book, Chapter
 
 
 def xhtml(body: str) -> str:

@@ -6,10 +6,10 @@ import pymupdf
 import pytest
 from pymupdf4llm.helpers.document_layout import LayoutBox
 
-from epub_to_m4b.book import Paragraph, ParagraphKind
-from epub_to_m4b.epub.chapters import build_chapters
-from epub_to_m4b.errors import EpubToM4bError
-from epub_to_m4b.pdf.reader import (
+from e2audiobook.book import Paragraph, ParagraphKind
+from e2audiobook.epub.chapters import build_chapters
+from e2audiobook.errors import EpubToM4bError
+from e2audiobook.pdf.reader import (
     _box_paragraphs,
     _join_across_pages,
     _spine_and_toc,

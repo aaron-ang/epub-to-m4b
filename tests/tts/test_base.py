@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from epub_to_m4b.tts.base import pcm16_to_float32
+from e2audiobook.tts.base import pcm16_to_float32
 
 
 def test_pcm16_to_float32_round_trip_extremes() -> None:

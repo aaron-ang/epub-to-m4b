@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b.text.normalize import nemo_normalizer
+from e2audiobook.text.normalize import nemo_normalizer
 from tests.helpers import xhtml
 
 CONTAINER_XML = """<?xml version="1.0" encoding="UTF-8"?>

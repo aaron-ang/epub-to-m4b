@@ -9,12 +9,12 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
-from epub_to_m4b.book import AudioClip
-from epub_to_m4b.synth import cache
-from epub_to_m4b.synth.batching import PendingClip
-from epub_to_m4b.synth.orchestrator import synthesize_book
-from epub_to_m4b.synth.retry import RetryQueue
-from epub_to_m4b.tts.base import TTSEngine
+from e2audiobook.book import AudioClip
+from e2audiobook.synth import cache
+from e2audiobook.synth.batching import PendingClip
+from e2audiobook.synth.orchestrator import synthesize_book
+from e2audiobook.synth.retry import RetryQueue
+from e2audiobook.tts.base import TTSEngine
 from tests.synth.test_synthesize_book import _book
 
 _RATE = 100

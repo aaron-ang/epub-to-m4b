@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b import read
-from epub_to_m4b.book import Book
-from epub_to_m4b.errors import EpubToM4bError
+from e2audiobook import read
+from e2audiobook.book import Book
+from e2audiobook.errors import EpubToM4bError
 
 
 def test_epub_reads_with_epub_reader(tiny_epub: Path) -> None:

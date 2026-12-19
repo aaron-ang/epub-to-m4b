@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from epub_to_m4b.audio.ffmpeg import FFmpegError, FFmpegNotFoundError
-from epub_to_m4b.config import ConfigError
-from epub_to_m4b.errors import EpubToM4bError
-from epub_to_m4b.synth.orchestrator import SynthesisError
-from epub_to_m4b.tts.http import TTSError
-from epub_to_m4b.tts.sidecar import SidecarError
+from e2audiobook.audio.ffmpeg import FFmpegError, FFmpegNotFoundError
+from e2audiobook.config import ConfigError
+from e2audiobook.errors import EpubToM4bError
+from e2audiobook.synth.orchestrator import SynthesisError
+from e2audiobook.tts.http import TTSError
+from e2audiobook.tts.sidecar import SidecarError
 
 
 @pytest.mark.parametrize(

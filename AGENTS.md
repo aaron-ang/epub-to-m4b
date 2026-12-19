@@ -30,7 +30,7 @@ epub/reader ─> epub/chapters ─> text/normalize + split ─> synth/orchestrat
 | `tts/`               | `TTSEngine` ABC, registry, engines, HTTP retry, sidecar, guard |
 | `synth/`             | Clip cache, batching, orchestrator                             |
 | `audio/`             | Chapter assembly, ffmpeg, metadata, VTT                        |
-| `tests/`             | Mirrors `src/`; `tests/helpers.py` shared builders             |
+| `tests/`             | Mirrors `e2audiobook/`; `tests/helpers.py` shared builders      |
 | `.github/workflows/` | CI + release                                                   |
 | `pyproject.toml`     | Deps, pixi workspace + tasks, ruff, mypy, pytest markers + `addopts` |
 | `pixi.lock`          | Locked conda-forge + PyPI environment for every pixi platform  |

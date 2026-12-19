@@ -4,8 +4,8 @@ from collections.abc import Sequence
 
 import pytest
 
-from epub_to_m4b.book import Chapter, Paragraph, ParagraphKind
-from epub_to_m4b.epub.chapters import (
+from e2audiobook.book import Chapter, Paragraph, ParagraphKind
+from e2audiobook.epub.chapters import (
     SpineDoc,
     TocEntry,
     build_chapters,

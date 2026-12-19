@@ -9,7 +9,7 @@ test is actually checking. The child process is a small ``python -c`` driver
 owned by this test: it monkeypatches ``SilenceEngine.synthesize`` to sleep
 briefly (so the kill lands mid-run instead of racing a fake that would
 finish in milliseconds) and to append each requested text to a log file,
-then calls ``epub_to_m4b.cli.main``. Nothing in ``src/`` knows this test
+then calls ``e2audiobook.cli.main``. Nothing in ``src/`` knows this test
 exists.
 
 Ground truth for "already cached before the kill" comes from the cache
@@ -34,9 +34,9 @@ from pathlib import Path
 import pytest
 import soundfile as sf
 
-from epub_to_m4b.audio.ffmpeg import probe_chapters
-from epub_to_m4b.synth.cache import clip_cache_key
-from epub_to_m4b.text.normalize import normalize
+from e2audiobook.audio.ffmpeg import probe_chapters
+from e2audiobook.synth.cache import clip_cache_key
+from e2audiobook.text.normalize import normalize
 from tests.helpers import xhtml
 
 pytestmark = pytest.mark.skipif(
@@ -64,8 +64,8 @@ _CONTAINER_XML = """<?xml version="1.0" encoding="UTF-8"?>
 _DRIVER = """
 import sys, time
 from pathlib import Path
-from epub_to_m4b import cli
-from epub_to_m4b.tts.fake import SilenceEngine
+from e2audiobook import cli
+from e2audiobook.tts.fake import SilenceEngine
 
 delay = __DELAY__
 log = Path(__LOG__)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from epub_to_m4b.book import Paragraph, ParagraphKind
-from epub_to_m4b.epub.html import parse_anchored, parse_document
+from e2audiobook.book import Paragraph, ParagraphKind
+from e2audiobook.epub.html import parse_anchored, parse_document
 
 H = ParagraphKind.HEADING
 B = ParagraphKind.BODY

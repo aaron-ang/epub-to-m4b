@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b.audio.ffmpeg import (
+from e2audiobook.audio.ffmpeg import (
     FFmpegError,
     FFmpegNotFoundError,
     concat_command,
@@ -89,10 +89,10 @@ def test_encode_m4b_command_args() -> None:
 def test_encode_settings_digest_tracks_encode_args(monkeypatch: pytest.MonkeyPatch) -> None:
     base = encode_settings_digest()
     assert base == encode_settings_digest()
-    monkeypatch.setattr("epub_to_m4b.audio.ffmpeg.AAC_BITRATE", "128k")
+    monkeypatch.setattr("e2audiobook.audio.ffmpeg.AAC_BITRATE", "128k")
     assert encode_settings_digest() != base
     monkeypatch.undo()
-    monkeypatch.setattr("epub_to_m4b.audio.ffmpeg.LOUDNESS_TARGET_LUFS", -18.0)
+    monkeypatch.setattr("e2audiobook.audio.ffmpeg.LOUDNESS_TARGET_LUFS", -18.0)
     assert encode_settings_digest() != base
 
 

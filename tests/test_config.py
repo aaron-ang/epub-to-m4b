@@ -4,16 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b.config import (
+from e2audiobook.config import (
     DEFAULT_CONFIG_PATH,
     AppConfig,
     ConfigError,
     load_config,
     resolve_config_path,
 )
-from epub_to_m4b.tts.deepgram import DeepgramConfig
-from epub_to_m4b.tts.elevenlabs import ElevenLabsConfig
-from epub_to_m4b.tts.openai_compat import OpenAIConfig
+from e2audiobook.tts.deepgram import DeepgramConfig
+from e2audiobook.tts.elevenlabs import ElevenLabsConfig
+from e2audiobook.tts.openai_compat import OpenAIConfig
 
 
 def _write(path: Path, text: str) -> Path:
@@ -27,7 +27,7 @@ def test_load_config_missing_default_path_yields_no_breeze(
     # Not explicitly requested (no --config, no E2M_CONFIG) - a missing file
     # at the default location just means "no config", not an error.
     monkeypatch.delenv("E2M_CONFIG", raising=False)
-    monkeypatch.setattr("epub_to_m4b.config.DEFAULT_CONFIG_PATH", tmp_path / "nope.toml")
+    monkeypatch.setattr("e2audiobook.config.DEFAULT_CONFIG_PATH", tmp_path / "nope.toml")
     assert load_config(None) == AppConfig(breeze=None)
 
 

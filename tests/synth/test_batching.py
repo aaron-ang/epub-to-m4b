@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from epub_to_m4b.synth.batching import PendingClip, make_batches
+from e2audiobook.synth.batching import PendingClip, make_batches
 
 
 def _item(key: str, length: int) -> PendingClip:

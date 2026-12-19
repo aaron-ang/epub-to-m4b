@@ -11,10 +11,10 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
-from epub_to_m4b.book import AudioClip, Book, Chapter, Paragraph, ParagraphKind
-from epub_to_m4b.synth import cache
-from epub_to_m4b.synth.orchestrator import GapPolicy, SynthesisError, synthesize_book
-from epub_to_m4b.tts.base import TTSEngine
+from e2audiobook.book import AudioClip, Book, Chapter, Paragraph, ParagraphKind
+from e2audiobook.synth import cache
+from e2audiobook.synth.orchestrator import GapPolicy, SynthesisError, synthesize_book
+from e2audiobook.tts.base import TTSEngine
 from tests.helpers import make_book
 
 # Long enough that the splitter's orphan-short-fragment merge doesn't fold

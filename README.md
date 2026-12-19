@@ -62,10 +62,13 @@ pixi run epub-to-m4b convert book.epub --engine openai -o out/
 | `--engine NAME`     | yes      | `breeze`, `deepgram`, `drama`, `elevenlabs`, `openai`, `silence`, `tone`            |
 | `-o, --out-dir DIR` | yes      | Output directory                                                                    |
 | `--config PATH`     | no       | TOML config file (default: `$E2M_CONFIG`, then `~/.config/epub-to-m4b/config.toml`) |
+| `-y, --yes`         | no       | Convert without asking after the chapter preview                                    |
+
+`convert` first prints each book's chapters, as `chapters` does, and asks `Proceed with N book(s)? [Y/n]` when stdin is a terminal. `-y` skips the question; without a terminal it is not asked.
 
 `<subcommand> --help` lists every flag. Rerun the same `convert` to resume an interrupted render.
 
-`convert` takes several EPUBs (`convert books/*.epub --engine drama -o out/`) and runs them through one engine, so a self-hosted server starts once. A book that fails is reported and skipped; the rest still convert, and the exit code is 1.
+`convert` takes several books, EPUB or PDF (`convert books/*.epub books/*.pdf --engine drama -o out/`) and runs them through one engine, so a self-hosted server starts once. A book that fails is reported and skipped; the rest still convert, and the exit code is 1.
 
 ## Configuration
 
@@ -190,6 +193,7 @@ Outliers the story of success — Gladwell Malcolm (14 chapters)
 Each detected chapter becomes a chapter marker in the `.m4b`.
 
 </details>
+
 <details>
 <summary>How are PDFs read?</summary>
 
@@ -200,7 +204,6 @@ Chapters come from the PDF's outline (bookmarks). An outline entry points at a p
 Scanned PDFs without a text layer are not read: there is no OCR.
 
 </details>
-
 
 <details>
 <summary>Chapters are split wrong. What can I change?</summary>

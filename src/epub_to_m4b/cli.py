@@ -111,6 +111,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="TOML config file (default: $E2M_CONFIG or ~/.config/epub-to-m4b/config.toml)",
     )
+    convert.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="convert without asking after the chapter preview",
+    )
     convert.set_defaults(func=_cmd_convert)
     return parser
 
@@ -194,6 +200,11 @@ _TITLE_COLUMN_WIDTH = 50
 
 
 def _cmd_chapters(book: Book, _args: argparse.Namespace) -> int:
+    _print_chapters(book)
+    return 0
+
+
+def _print_chapters(book: Book) -> None:
     print(f"{book.title} — {book.author or 'unknown author'} ({len(book.chapters)} chapters)")
     longest = max((len(ch.title) for ch in book.chapters), default=0)
     width = max(len("title"), min(_TITLE_COLUMN_WIDTH, longest))
@@ -206,8 +217,6 @@ def _cmd_chapters(book: Book, _args: argparse.Namespace) -> int:
             f"{n:>3}  {title:<{width}}  {len(ch.paragraphs):>5}"
             f"  {chars:>7}  {len(ch.source_ids):>4}"
         )
-
-    return 0
 
 
 def _cmd_dump_text(book: Book, args: argparse.Namespace) -> int:
@@ -256,30 +265,13 @@ def _cmd_convert(args: argparse.Namespace) -> int:
     server starts once for the batch. A book that cannot be read or fails to
     convert is reported and skipped; the exit code is 1 if any book failed.
     Books are read before the engine starts, so a batch with nothing to
-    convert never starts a server."""
+    convert never starts a server, and their chapters are shown for
+    confirmation first."""
     paths: list[Path] = args.book
     out_dir: Path = args.out_dir
-    failed: list[Path] = []
-    # Slug -> the book that claimed it, so two books with the same title
-    # cannot overwrite each other's m4b in one run.
-    claimed: dict[str, tuple[Path, str]] = {}
-    pending: deque[tuple[Path, str, Book]] = deque()
-    for path in paths:
-        book = _read_book(path, args)
-        if book is None:
-            failed.append(path)
-            continue
-        slug = _slugify(book.title)
-        if slug in claimed:
-            first, sha = claimed[slug]
-            if sha != book.source_sha256:
-                print(f"error: {path}: {slug}.m4b is also the output of {first}", file=sys.stderr)
-                failed.append(path)
-            # The same book named twice converts once.
-            continue
-        claimed[slug] = (path, book.source_sha256)
-        pending.append((path, slug, book))
-
+    pending, failed = _read_batch(paths, args)
+    if pending and not _confirm([book for _, _, book in pending], assume_yes=args.yes):
+        pending.clear()
     if pending:
         try:
             require_ffmpeg()
@@ -310,6 +302,50 @@ def _cmd_convert(args: argparse.Namespace) -> int:
             print(f"  {path}", file=sys.stderr)
 
     return 1 if failed else 0
+
+
+def _read_batch(
+    paths: Sequence[Path], args: argparse.Namespace
+) -> tuple[deque[tuple[Path, str, Book]], list[Path]]:
+    """Read every book and give each its output slug: (to convert, failed)."""
+    failed: list[Path] = []
+    # Slug -> the book that claimed it, so two books with the same title
+    # cannot overwrite each other's m4b in one run.
+    claimed: dict[str, tuple[Path, str]] = {}
+    pending: deque[tuple[Path, str, Book]] = deque()
+    for path in paths:
+        book = _read_book(path, args)
+        if book is None:
+            failed.append(path)
+            continue
+        slug = _slugify(book.title)
+        if slug in claimed:
+            first, sha = claimed[slug]
+            if sha != book.source_sha256:
+                print(f"error: {path}: {slug}.m4b is also the output of {first}", file=sys.stderr)
+                failed.append(path)
+            # The same book named twice converts once.
+            continue
+        claimed[slug] = (path, book.source_sha256)
+        pending.append((path, slug, book))
+    return pending, failed
+
+
+def _confirm(books: Sequence[Book], *, assume_yes: bool) -> bool:
+    """Show each book's chapters, then ask whether to convert them. Asks only
+    when stdin is a terminal, so scripted runs go ahead; a closed stdin is a no."""
+    for book in books:
+        _print_chapters(book)
+    if assume_yes or not sys.stdin.isatty():
+        return True
+
+    try:
+        answer = input(f"Proceed with {len(books)} book(s)? [Y/n] ")
+    except EOFError:
+        print()  # Ctrl-D leaves the cursor after the prompt.
+        return False
+
+    return answer.strip().lower() in {"", "y", "yes"}
 
 
 def _convert(book: Book, slug: str, engine: TTSEngine, *, out_dir: Path, cache_dir: Path) -> None:

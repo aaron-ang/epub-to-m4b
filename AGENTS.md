@@ -25,7 +25,7 @@ epub/reader ─> epub/chapters ─> text/normalize + split ─> synth/orchestrat
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |
 | `read.py`            | Extension -> reader (`BookReader` protocol); unknown extension is an `EpubToM4bError` |
 | `epub/`              | ebooklib + BeautifulSoup -> `Book`; TOC/heading chaptering; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
-| `pdf/`               | PyMuPDF layout model -> `Book`: regions kept or dropped by layout class; the whole PDF is one `SpineDoc`, cut at outline entries (each claims its page's next heading) |
+| `pdf/`               | PyMuPDF layout model -> `Book`: regions kept or dropped by layout class; the whole PDF is one `SpineDoc`, cut at outline entries (each claims the next heading on its page that its title matches, else the next one) |
 | `text/`              | `normalize.py`: NeMo (per language, output used as is); `split.py`: sentence split |
 | `tts/`               | `TTSEngine` ABC, registry, engines, HTTP retry, sidecar, guard |
 | `synth/`             | Clip cache, batching, orchestrator                             |

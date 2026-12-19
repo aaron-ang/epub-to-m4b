@@ -21,9 +21,11 @@ from epub_to_m4b.book import Book, Paragraph, ParagraphKind, file_sha256
 from epub_to_m4b.epub.chapters import (
     DEFAULT_MIN_CHARS,
     DEFAULT_TOC_DEPTH,
+    MIN_HEADING_KEY_CHARS,
     SpineDoc,
     TocEntry,
     build_chapters,
+    heading_key,
 )
 from epub_to_m4b.errors import EpubToM4bError
 from epub_to_m4b.text.split import ends_sentence
@@ -32,7 +34,8 @@ from epub_to_m4b.text.split import ends_sentence
 # class the model assigns (page-header, page-footer, footnote, caption,
 # picture, formula) is page furniture or not prose, so it is dropped.
 _HEADING_CLASSES = frozenset({"title", "section-header"})
-_BODY_CLASSES = frozenset({"text", "list-item"})
+_TEXT_CLASS = "text"
+_BODY_CLASSES = frozenset({_TEXT_CLASS, "list-item"})
 _TABLE_CLASS = "table"
 # PyMuPDF span flag for superscript text: note markers, never read aloud.
 _SUPERSCRIPT_FLAG = 1
@@ -46,18 +49,21 @@ def read_book(
     path: Path, *, toc_depth: int = DEFAULT_TOC_DEPTH, min_chars: int = DEFAULT_MIN_CHARS
 ) -> Book:
     with _open(path) as doc:
-        layout = document_layout.parse_document(doc, use_ocr=document_layout.OCRMode.NEVER)
+        try:
+            layout = document_layout.parse_document(doc, use_ocr=document_layout.OCRMode.NEVER)
+        except (RuntimeError, pymupdf.mupdf.FzErrorBase) as exc:  # a damaged page
+            raise EpubToM4bError(f"not a readable PDF: {exc}") from exc
+
         pages = [[p for box in page.boxes for p in _box_paragraphs(box)] for page in layout.pages]
         _join_across_pages(pages)
         spine, toc = _spine_and_toc(pages, doc.get_toc())
         title = _meta(doc, "title") or path.stem
         chapters = build_chapters(spine, toc, title, toc_depth=toc_depth, min_chars=min_chars)
-        cover = doc[0].get_pixmap(dpi=COVER_DPI).tobytes("jpeg") if doc.page_count else None
         return Book(
             title=title,
             author=_meta(doc, "author"),
-            cover=cover,
-            cover_mime="image/jpeg" if cover else None,
+            cover=doc[0].get_pixmap(dpi=COVER_DPI).tobytes("jpeg"),
+            cover_mime="image/jpeg",
             chapters=tuple(chapters),
             source_sha256=file_sha256(path),
         )
@@ -79,6 +85,10 @@ def _open(path: Path) -> pymupdf.Document:
     if doc.needs_pass:
         doc.close()
         raise EpubToM4bError("PDF is password-protected")
+
+    if not doc.page_count:
+        doc.close()
+        raise EpubToM4bError("PDF has no pages")
 
     return doc
 
@@ -106,11 +116,15 @@ def _box_paragraphs(box: Any) -> list[Paragraph]:
     else:
         return []
 
+    lines = box.textlines or []
+    # A text region opening on a superscript note marker is a footnote the
+    # model mislabelled; pymupdf4llm's own renderer treats it so too. Not list
+    # items: their bullet glyph is small and raised, so it reads as superscript.
+    if box.boxclass == _TEXT_CLASS and lines and document_layout.is_superscripted(lines[0]):
+        return []
+
     spans = [
-        span
-        for line in box.textlines or ()
-        for span in line["spans"]
-        if not span["flags"] & _SUPERSCRIPT_FLAG
+        span for line in lines for span in line["spans"] if not span["flags"] & _SUPERSCRIPT_FLAG
     ]
     # get_plain_text joins the spans and undoes line-end hyphenation.
     text = " ".join(document_layout.get_plain_text(spans).split())
@@ -143,30 +157,51 @@ def _spine_and_toc(
     anchor per entry instead lets ``split_at_anchors`` cut it at every entry.
 
     Outline entries carry only a page number, so the entries targeting a page
-    claim its headings in order: the k-th entry for page n starts at that
-    page's k-th heading (anchor ``p<n>h<k>``). An entry left without a heading
-    starts at the page top (anchor ``p<n>``); one pointing outside the
-    document is skipped.
+    claim its headings in order, each the next one its title matches
+    (``_matching_heading``): anchor ``p<n>h<k>`` for page n's k-th heading.
+    An entry left without a heading starts at the page top (anchor ``p<n>``);
+    one pointing outside the document is skipped.
     """
     offsets = [0, *accumulate(len(paras) for paras in pages)]
     headings = [
-        [offsets[n] + i for i, p in enumerate(paras) if p.kind is ParagraphKind.HEADING]
+        [
+            (offsets[n] + i, heading_key(p.text))
+            for i, p in enumerate(paras)
+            if p.kind is ParagraphKind.HEADING
+        ]
         for n, paras in enumerate(pages)
     ]
-    claimed = [0] * len(pages)
+    # Per page, how many of its headings are claimed or passed over.
+    used = [0] * len(pages)
     anchors: dict[str, int] = {}
     entries: list[TocEntry] = []
-    for level, title, page_number, *_ in outline:
+    for level, raw_title, page_number, *_ in outline:
         index = page_number - 1
         if not 0 <= index < len(pages):
             continue
+        title = " ".join(str(raw_title).split())
         anchor = f"p{page_number}"
-        if claimed[index] < len(headings[index]):
-            anchors[f"{anchor}h{claimed[index]}"] = headings[index][claimed[index]]
-            anchor = f"{anchor}h{claimed[index]}"
-            claimed[index] += 1
+        free = headings[index][used[index] :]
+        if free:
+            k = _matching_heading(title, [key for _, key in free])
+            anchor = f"{anchor}h{used[index] + k}"
+            anchors[anchor] = free[k][0]
+            used[index] += k + 1
         else:
             anchors[anchor] = offsets[index]
-        entries.append(TocEntry(" ".join(str(title).split()), f"{_DOC_HREF}#{anchor}", int(level)))
+        entries.append(TocEntry(title, f"{_DOC_HREF}#{anchor}", int(level)))
     paragraphs = [p for paras in pages for p in paras]
     return [SpineDoc(_DOC_HREF, _DOC_HREF, paragraphs, frozenset(), anchors)], entries
+
+
+def _matching_heading(title: str, keys: Sequence[str]) -> int:
+    """Index of the heading an outline entry starts at, among a page's unclaimed
+    headings: the first whose text the title ends with (a title may add a label
+    such as "Chapter"), else the first. A heading the outline does not list,
+    such as a closing "Notes" section, is so passed over."""
+    wanted = heading_key(title)
+    for k, key in enumerate(keys):
+        if key == wanted or (len(key) >= MIN_HEADING_KEY_CHARS and wanted.endswith(f" {key}")):
+            return k
+
+    return 0

@@ -21,10 +21,14 @@ B = ParagraphKind.BODY
 ROW = ParagraphKind.TABLE_ROW
 
 
+def _span(text: str, *, flags: int = 0) -> dict[str, object]:
+    return {"text": text, "flags": flags, "size": 11.0, "origin": (0.0, 10.0)}
+
+
 def _box(boxclass: str, *texts: str, superscript: str | None = None) -> LayoutBox:
-    spans = [{"text": t, "flags": 0} for t in texts]
+    spans = [_span(t) for t in texts]
     if superscript:
-        spans.append({"text": superscript, "flags": 1})
+        spans.append(_span(superscript, flags=1))
     return LayoutBox(0, 0, 1, 1, boxclass, textlines=[{"spans": spans, "bbox": [0, 0, 1, 1]}])
 
 
@@ -46,6 +50,17 @@ def test_page_furniture_is_dropped(boxclass: str) -> None:
 
 def test_superscript_note_markers_are_dropped() -> None:
     assert _box_paragraphs(_box("text", "A claim.", superscript="1")) == [Paragraph("A claim.", B)]
+
+
+def test_text_box_opening_on_a_note_marker_is_a_footnote() -> None:
+    line = {"spans": [_span("1", flags=1), _span("See Smith, p. 12.")], "bbox": [0, 0, 1, 1]}
+    assert _box_paragraphs(LayoutBox(0, 0, 1, 1, "text", textlines=[line])) == []
+
+
+def test_list_item_opening_on_a_raised_bullet_is_kept() -> None:
+    line = {"spans": [_span("•", flags=1), _span("First point.")], "bbox": [0, 0, 1, 1]}
+    box = LayoutBox(0, 0, 1, 1, "list-item", textlines=[line])
+    assert _box_paragraphs(box) == [Paragraph("First point.", B)]
 
 
 def test_empty_text_box_gives_nothing() -> None:
@@ -92,6 +107,22 @@ def test_outline_entries_claim_page_headings_in_order() -> None:
     assert doc.anchors == {"p1h0": 0, "p1h1": 2, "p2": 3}
 
 
+def test_outline_entry_passes_over_an_unlisted_heading() -> None:
+    pages = [
+        [
+            Paragraph("Further reading", H),
+            Paragraph("x", B),
+            Paragraph("4 Fundamentals", H),
+            Paragraph("y", B),
+            Paragraph("4.1 Scope", H),
+        ]
+    ]
+    outline = [[1, "Chapter 4. Fundamentals", 1], [2, "Unmatched section", 1]]
+    [doc], entries = _spine_and_toc(pages, outline)
+    assert [e.href for e in entries] == ["pdf#p1h1", "pdf#p1h2"]
+    assert doc.anchors == {"p1h1": 2, "p1h2": 4}
+
+
 def test_sparse_outline_over_many_pages_still_sets_chapters() -> None:
     body = "A sentence long enough to count as body text. " * 40
     pages = [[Paragraph(f"Part {n}", H), Paragraph(body, B)] for n in range(1, 11)]
@@ -110,6 +141,16 @@ def test_garbage_file_raises(tmp_path: Path) -> None:
     path = tmp_path / "bad.pdf"
     path.write_bytes(b"this is not a pdf")
     with pytest.raises(EpubToM4bError, match="not a readable PDF"):
+        read_book(path)
+
+
+def test_pdf_without_pages_raises(tmp_path: Path) -> None:
+    path = tmp_path / "empty.pdf"
+    path.write_bytes(
+        b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+        b"2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
+    )
+    with pytest.raises(EpubToM4bError, match="no pages"):
         read_book(path)
 
 

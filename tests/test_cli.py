@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import importlib.metadata
+import io
 import logging
+import sys
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import ClassVar
@@ -444,3 +446,95 @@ def test_convert_batch_lists_every_book_when_setup_fails(
     err = capsys.readouterr().err
     assert "ffmpeg" in err
     assert f"failed 2 of 2 books:\n  {first}\n  {second}\n" in err
+
+
+class _Tty(io.StringIO):
+    """Stdin a person is typing into: ``input()`` reads the given answers."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+@pytest.fixture
+def setup_stops(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make convert stop at engine setup, so a test sees whether it got there."""
+
+    def stop() -> None:
+        raise EpubToM4bError("setup reached")
+
+    monkeypatch.setattr(cli, "require_ffmpeg", stop)
+
+
+def _convert_typing(book: Path, answers: str, monkeypatch: pytest.MonkeyPatch, *flags: str) -> int:
+    monkeypatch.setattr(sys, "stdin", _Tty(answers))
+    return main(["convert", str(book), "--engine", "silence", "-o", "out", *flags])
+
+
+@pytest.mark.usefixtures("setup_stops")
+@pytest.mark.parametrize("answer", ["n\n", "no\n", "N\n"])
+def test_convert_declined_stops_before_setup(
+    tiny_epub: Path,
+    answer: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert _convert_typing(tiny_epub, answer, monkeypatch) == 0
+    captured = capsys.readouterr()
+    assert "chapters)" in captured.out
+    assert "Proceed with 1 book(s)? [Y/n]" in captured.out
+    assert "setup reached" not in captured.err
+
+
+@pytest.mark.usefixtures("setup_stops")
+@pytest.mark.parametrize("answer", ["\n", "y\n", "Yes\n"])
+def test_convert_accepted_goes_on_to_setup(
+    tiny_epub: Path,
+    answer: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert _convert_typing(tiny_epub, answer, monkeypatch) == 1
+    assert "setup reached" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("setup_stops")
+def test_convert_closed_stdin_counts_as_no(
+    tiny_epub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _convert_typing(tiny_epub, "", monkeypatch) == 0
+    assert "setup reached" not in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("setup_stops")
+def test_convert_yes_flag_skips_the_prompt(
+    tiny_epub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _convert_typing(tiny_epub, "n\n", monkeypatch, "-y") == 1
+    captured = capsys.readouterr()
+    assert "chapters)" in captured.out
+    assert "Proceed" not in captured.out
+    assert "setup reached" in captured.err
+
+
+@pytest.mark.usefixtures("setup_stops")
+def test_convert_without_a_terminal_does_not_prompt(
+    tiny_epub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "stdin", io.StringIO("n\n"))
+    assert main(["convert", str(tiny_epub), "--engine", "silence", "-o", "out"]) == 1
+    captured = capsys.readouterr()
+    assert "Proceed" not in captured.out
+    assert "setup reached" in captured.err
+
+
+def test_convert_declined_still_reports_unreadable_books(
+    tiny_epub: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(sys, "stdin", _Tty("n\n"))
+    missing = tmp_path / "missing.epub"
+    argv = ["convert", str(tiny_epub), str(missing), "--engine", "silence", "-o", "out"]
+    assert main(argv) == 1
+    assert f"failed 1 of 2 books:\n  {missing}\n" in capsys.readouterr().err

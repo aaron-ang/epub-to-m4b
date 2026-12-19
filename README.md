@@ -131,7 +131,7 @@ Config file resolution, first match wins: `--config PATH`, then `E2M_CONFIG` (bo
 | `batch_size`      | int      | `64`                  |          |
 | `seed`            | int      | `42`                  |          |
 
-`command` starts `vllm serve <model> --omni` from [vLLM-Omni](https://github.com/vllm-project/vllm-omni). The narrator voice is cloned from `reference_audio` (WAV, FLAC or MP3, up to 30 s) and `reference_text`, its exact transcript. Drama 3 weights are under the Fish Audio Community License.
+`command` starts `vllm serve <model> --omni` from [vLLM-Omni](https://github.com/vllm-project/vllm-omni); `--init-timeout` and `--stage-init-timeout` are appended, long enough for a cold start, unless `command` already sets them. The narrator voice is cloned from `reference_audio` (WAV, FLAC or MP3, up to 30 s) and `reference_text`, its exact transcript. Drama 3 weights are under the Fish Audio Community License.
 
 For both self-hosted engines, `--host`/`--port` are appended to `command`, and a server already listening on `port` is adopted instead of spawned.
 
@@ -145,7 +145,6 @@ command = [
 [engine.drama]
 command = [
   "/path/to/vllm-omni/.venv/bin/vllm", "serve", "fishaudio/drama-3", "--omni",
-  "--init-timeout", "1800", "--stage-init-timeout", "1800",
 ]
 reference_audio = "~/voices/narrator.wav"
 reference_text = "The exact words spoken in narrator.wav."
@@ -240,7 +239,7 @@ A clip is one sentence, or several short ones packed together, so it always ends
 | `Breeze server at ...: GET /v1/model answered 404 ...` / `missing or invalid /v1/model field(s)` | Server is not `breeze-tts-server`; stop it and start it with `breeze-tts-server` from the current breeze-tts |
 | `Breeze server busy, waiting for the running inference to finish` (stderr, once per batch)    | Another client holds the server's single inference slot; the run waits (up to 300 s, retrying every 5 s) and continues on its own |
 | `Drama server at ... serves [...], not 'fishaudio/drama-3'`                                   | Another model holds `port`; stop it, or set `[engine.drama].model` to the model it serves |
-| Drama server log shows `did not become ready within 300s (stage_init_timeout)` or `Orchestrator startup timed out after 600s` | Weight loading is slow on a cold page cache; add `--init-timeout 1800 --stage-init-timeout 1800` to `command` |
+| Drama server log shows `did not become ready within 300s (stage_init_timeout)` or `Orchestrator startup timed out after 600s` | Weight loading is slow on a cold page cache. A spawned server gets longer timeouts; start your own with `--init-timeout 1800 --stage-init-timeout 1800` |
 
 </details>
 

@@ -10,7 +10,7 @@ from typing import ClassVar
 
 import pytest
 
-from e2audiobook import __version__, cli
+from e2audiobook import __version__, cli, config
 from e2audiobook.book import AudioClip
 from e2audiobook.cli import build_parser, main
 from e2audiobook.config import AppConfig
@@ -27,6 +27,27 @@ def test_parser_builds() -> None:
 
 def test_no_command_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == 1
+
+
+def test_unknown_prefixed_env_var_exits_1(
+    tiny_epub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("E2A_CONFG", "/typo.toml")
+    assert main(["chapters", str(tiny_epub)]) == 1
+    assert "error: unknown environment variable(s) E2A_CONFG" in capsys.readouterr().err
+
+
+def test_legacy_dir_warns_on_stderr(
+    tiny_epub: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    old = tmp_path / "epub-to-m4b"
+    old.mkdir()
+    monkeypatch.setattr(config, "_LEGACY_CACHE_DIR", old)
+    assert main(["chapters", str(tiny_epub)]) == 0
+    assert f"warning: {old} is no longer read" in capsys.readouterr().err
 
 
 def test_chapters_table(tiny_epub: Path, capsys: pytest.CaptureFixture[str]) -> None:

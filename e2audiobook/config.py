@@ -40,6 +40,9 @@ if TYPE_CHECKING:
 
 _CONFIG_ENV_VAR = "E2A_CONFIG"
 _CACHE_DIR_ENV_VAR = "E2A_CACHE_DIR"
+# Replaces <cache_dir>/nemo, so separate runs can share compiled grammars
+# while keeping their clip caches apart. Read by text/normalize.py.
+NEMO_CACHE_ENV_VAR = "E2A_NEMO_CACHE_DIR"
 DEFAULT_CONFIG_PATH = Path("~/.config/e2audiobook/config.toml").expanduser()
 # Not read from TOML (it's not a per-engine tuning knob, it's where *this*
 # tool keeps its own state) - matches the resume cache layout documented in
@@ -47,6 +50,15 @@ DEFAULT_CONFIG_PATH = Path("~/.config/e2audiobook/config.toml").expanduser()
 # additionally keeps its spawned server's log and reference-voice wav under
 # here (cache_dir / "breeze").
 DEFAULT_CACHE_DIR = Path("~/.cache/e2audiobook").expanduser()
+# Every env var this tool reads carries _ENV_PREFIX; check_env() rejects any
+# other name with it, so a misspelt override fails instead of being ignored.
+_ENV_PREFIX = "E2A_"
+_ENV_VARS = frozenset({_CONFIG_ENV_VAR, _CACHE_DIR_ENV_VAR, NEMO_CACHE_ENV_VAR})
+# Dirs from before the rename to e2audiobook. Nothing reads them;
+# legacy_warnings() names them so an old clip cache isn't abandoned silently
+# and its clips synthesized, and paid for, a second time.
+_LEGACY_CONFIG_DIR = Path("~/.config/epub-to-m4b").expanduser()
+_LEGACY_CACHE_DIR = Path("~/.cache/epub-to-m4b").expanduser()
 
 _BREEZE_REQUIRED = ("command",)
 _DRAMA_REQUIRED = ("command", "reference_audio", "reference_text")
@@ -97,6 +109,34 @@ def resolve_cache_dir() -> Path:
     """
     value = os.environ.get(_CACHE_DIR_ENV_VAR)
     return Path(value).expanduser() if value else DEFAULT_CACHE_DIR
+
+
+def check_env() -> None:
+    """Raise ``ConfigError`` naming every set ``E2A_*`` env var this tool
+    doesn't read."""
+    unknown = sorted(n for n in os.environ if n.startswith(_ENV_PREFIX) and n not in _ENV_VARS)
+    if unknown:
+        known = ", ".join(sorted(_ENV_VARS))
+        raise ConfigError(f"unknown environment variable(s) {', '.join(unknown)}; known: {known}")
+
+
+def legacy_warnings(config_path: Path | None = None) -> list[str]:
+    """One line per pre-rename dir still present, whether or not its
+    replacement exists, since the first run creates the new cache dir. A dir
+    stays quiet only while it is (or holds) the dir actually read. Empty once
+    the old dirs are gone."""
+    lines: list[str] = []
+    targets = {
+        _LEGACY_CONFIG_DIR: resolve_config_path(config_path).parent,
+        _LEGACY_CACHE_DIR: resolve_cache_dir(),
+    }
+    for old, new in targets.items():
+        if not old.is_dir() or new.resolve().is_relative_to(old.resolve()):
+            continue
+        # mv onto an existing dir nests the old one inside it, still unread.
+        fix = f"merge its contents into {new}" if new.exists() else f"move it to {new}"
+        lines.append(f"{old} is no longer read; {fix}")
+    return lines
 
 
 def _is_explicit(cli_path: Path | None) -> bool:

@@ -2,7 +2,7 @@
 
 Turn an EPUB or PDF into an M4B audiobook with chapter markers, cover art, and a WebVTT transcript.
 
-Formerly `epub-to-m4b`. To upgrade, move `~/.config/epub-to-m4b` to `~/.config/e2audiobook` and `~/.cache/epub-to-m4b` to `~/.cache/e2audiobook`, and rename `E2M_*` environment variables to `E2A_*`.
+Formerly `epub-to-m4b`. To upgrade, move `~/.config/epub-to-m4b` to `~/.config/e2audiobook` and `~/.cache/epub-to-m4b` to `~/.cache/e2audiobook`, and rename `E2M_*` environment variables to `E2A_*`. Every run warns while an old dir is still in place.
 
 [![CI](https://github.com/aaron-ang/e2audiobook/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-ang/e2audiobook/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/e2audiobook.svg)](https://pypi.org/project/e2audiobook/)
@@ -80,9 +80,12 @@ Config file resolution, first match wins: `--config PATH`, then `E2A_CONFIG` (bo
 |----------------------|------------------------------------------------------|
 | `E2A_CONFIG`         | Config file path                                     |
 | `E2A_CACHE_DIR`      | Cache root (default `~/.cache/e2audiobook`)          |
+| `E2A_NEMO_CACHE_DIR` | NeMo grammar cache (default `<cache_dir>/nemo`)      |
 | `OPENAI_API_KEY`     | API key for `openai` (name set by `api_key_env`)     |
 | `ELEVENLABS_API_KEY` | API key for `elevenlabs` (name set by `api_key_env`) |
 | `DEEPGRAM_API_KEY`   | API key for `deepgram` (name set by `api_key_env`)   |
+
+Any other `E2A_*` variable is an error, so a misspelt name fails instead of being ignored. Don't give an `api_key_env` that prefix.
 
 `[engine.openai]`
 

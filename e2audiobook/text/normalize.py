@@ -18,13 +18,10 @@ from itertools import repeat
 from pathlib import Path
 from typing import Protocol
 
-from e2audiobook.config import resolve_cache_dir
+from e2audiobook.config import NEMO_CACHE_ENV_VAR, resolve_cache_dir
 
 _NEMO_PACKAGE = "nemo-text-processing"
 _NEMO_LOGGER = "NeMo-text-processing"
-# Replaces <cache_dir>/nemo, so separate runs can share compiled grammars
-# while keeping their clip caches apart.
-_NEMO_CACHE_ENV_VAR = "E2A_NEMO_CACHE_DIR"
 
 
 class _Normalizer(Protocol):
@@ -36,7 +33,7 @@ def nemo_cache_dir(lang: str) -> Path:
     ``<E2A_NEMO_CACHE_DIR or cache_dir/nemo>/<package version>/<lang>``. NeMo
     loads any grammar file it finds under its cache dir by name, and two
     languages can use the same file name."""
-    value = os.environ.get(_NEMO_CACHE_ENV_VAR)
+    value = os.environ.get(NEMO_CACHE_ENV_VAR)
     root = Path(value).expanduser() if value else resolve_cache_dir() / "nemo"
     return root / version(_NEMO_PACKAGE) / lang
 

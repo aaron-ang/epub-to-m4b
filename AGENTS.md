@@ -19,7 +19,7 @@ epub/reader ─> chapters      ─> text/normalize + split ─> synth/orchestrat
 | Path                 | Responsibility                                                 |
 |----------------------|----------------------------------------------------------------|
 | `cli.py`             | argparse: `chapters` / `dump-text` / `convert` (many books, one engine, failures skipped, chapter preview + confirm); atomic encode |
-| `config.py`          | Config path resolution; `[engine.*]` tables -> `AppConfig`     |
+| `config.py`          | Config path resolution; `[engine.*]` tables -> `AppConfig`; unknown `E2A_*` env vars rejected; pre-rename dir warnings |
 | `book.py`            | `Book`, `Chapter`, `Paragraph`, `Sentence`, `AudioClip`        |
 | `errors.py`          | `E2AudiobookError`: base for user-facing errors; CLI exit 1      |
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |

@@ -4,10 +4,13 @@ from pathlib import Path
 
 import pytest
 
+from e2audiobook import config
 from e2audiobook.config import (
     DEFAULT_CONFIG_PATH,
     AppConfig,
     ConfigError,
+    check_env,
+    legacy_warnings,
     load_config,
     resolve_config_path,
 )
@@ -302,3 +305,48 @@ def test_load_config_elevenlabs_voice_id_int_raises(tmp_path: Path) -> None:
         ConfigError, match=r"\[engine\.elevenlabs\]\.voice_id: expected str, got int"
     ):
         load_config(path)
+
+
+def test_check_env_rejects_unknown_prefixed_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    check_env()  # conftest sets only known names
+    monkeypatch.setenv("E2A_CACHE", "/typo")
+    monkeypatch.setenv("E2M_CACHE_DIR", "/old")  # other prefixes are not ours
+    with pytest.raises(ConfigError, match=r"unknown environment variable\(s\) E2A_CACHE; known"):
+        check_env()
+
+
+def test_legacy_cache_dir_names_the_cache_dir_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, new = tmp_path / "epub-to-m4b", tmp_path / "e2a-cache"  # E2A_CACHE_DIR (conftest)
+    old.mkdir()
+    monkeypatch.setattr(config, "_LEGACY_CACHE_DIR", old)
+    assert legacy_warnings() == [f"{old} is no longer read; move it to {new}"]
+
+    new.mkdir()  # a run created the new dir: mv would nest the old one inside it
+    assert legacy_warnings() == [f"{old} is no longer read; merge its contents into {new}"]
+
+    old.rmdir()
+    assert legacy_warnings() == []
+
+
+def test_legacy_cache_dir_quiet_while_it_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = tmp_path / "epub-to-m4b"
+    old.mkdir()
+    monkeypatch.setattr(config, "_LEGACY_CACHE_DIR", old)
+    monkeypatch.setenv("E2A_CACHE_DIR", str(old))
+    assert legacy_warnings() == []
+
+
+def test_legacy_config_dir_quiet_while_config_is_in_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = tmp_path / "epub-to-m4b"
+    old.mkdir()
+    monkeypatch.setattr(config, "_LEGACY_CONFIG_DIR", old)
+    assert legacy_warnings(old / "config.toml") == []
+    assert legacy_warnings() == [
+        f"{old} is no longer read; merge its contents into {tmp_path}"  # E2A_CONFIG's dir
+    ]

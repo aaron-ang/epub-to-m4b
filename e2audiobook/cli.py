@@ -30,7 +30,13 @@ from e2audiobook.audio.metadata import build_ffmetadata, embed_cover
 from e2audiobook.audio.vtt import write_vtt
 from e2audiobook.book import Book, Paragraph, ParagraphKind
 from e2audiobook.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
-from e2audiobook.config import load_config, resolve_cache_dir
+from e2audiobook.config import (
+    ConfigError,
+    check_env,
+    legacy_warnings,
+    load_config,
+    resolve_cache_dir,
+)
 from e2audiobook.errors import E2AudiobookError
 from e2audiobook.progress import PercentSteps
 from e2audiobook.read import read_book
@@ -170,6 +176,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     _configure_logging()
+    try:
+        check_env()
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    for line in legacy_warnings(getattr(args, "config", None)):
+        print(f"warning: {line}", file=sys.stderr)
     result: int = args.func(args)
     return result
 

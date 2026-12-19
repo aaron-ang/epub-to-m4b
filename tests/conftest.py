@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from e2audiobook import config
 from e2audiobook.text.normalize import nemo_normalizer
 from tests.helpers import xhtml
 
@@ -100,6 +101,13 @@ def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     empty = tmp_path / "e2a-empty-config.toml"
     empty.write_text("", encoding="utf-8")
     monkeypatch.setenv("E2A_CONFIG", str(empty))
+
+
+@pytest.fixture(autouse=True)
+def _no_legacy_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The real pre-rename dirs must not leak warnings into tests.
+    monkeypatch.setattr(config, "_LEGACY_CONFIG_DIR", tmp_path / "legacy-config")
+    monkeypatch.setattr(config, "_LEGACY_CACHE_DIR", tmp_path / "legacy-cache")
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -21,8 +21,8 @@ B = ParagraphKind.BODY
 ROW = ParagraphKind.TABLE_ROW
 
 
-def _span(text: str, *, flags: int = 0) -> dict[str, object]:
-    return {"text": text, "flags": flags, "size": 11.0, "origin": (0.0, 10.0)}
+def _span(text: str, *, flags: int = 0, size: float = 11.0) -> dict[str, object]:
+    return {"text": text, "flags": flags, "size": size, "origin": (0.0, 10.0)}
 
 
 def _box(boxclass: str, *texts: str, superscript: str | None = None) -> LayoutBox:
@@ -33,10 +33,14 @@ def _box(boxclass: str, *texts: str, superscript: str | None = None) -> LayoutBo
 
 
 def test_box_classes_map_to_paragraph_kinds() -> None:
-    assert _box_paragraphs(_box("section-header", "Chapter 1")) == [Paragraph("Chapter 1", H)]
-    assert _box_paragraphs(_box("title", "A Book")) == [Paragraph("A Book", H)]
-    assert _box_paragraphs(_box("list-item", "an item")) == [Paragraph("an item", B)]
-    assert _box_paragraphs(_box("text", "impor-", "tant words")) == [
+    assert _box_paragraphs(_box("section-header", "Chapter 1"), body_size=11.0) == [
+        Paragraph("Chapter 1", H)
+    ]
+    assert _box_paragraphs(_box("title", "A Book"), body_size=11.0) == [Paragraph("A Book", H)]
+    assert _box_paragraphs(_box("list-item", "an item"), body_size=11.0) == [
+        Paragraph("an item", B)
+    ]
+    assert _box_paragraphs(_box("text", "impor-", "tant words"), body_size=11.0) == [
         Paragraph("important words", B)
     ]
 
@@ -45,31 +49,40 @@ def test_box_classes_map_to_paragraph_kinds() -> None:
     "boxclass", ["page-header", "page-footer", "footnote", "caption", "picture", "formula"]
 )
 def test_page_furniture_is_dropped(boxclass: str) -> None:
-    assert _box_paragraphs(_box(boxclass, "Downloaded from somewhere")) == []
+    assert _box_paragraphs(_box(boxclass, "Downloaded from somewhere"), body_size=11.0) == []
 
 
 def test_superscript_note_markers_are_dropped() -> None:
-    assert _box_paragraphs(_box("text", "A claim.", superscript="1")) == [Paragraph("A claim.", B)]
+    assert _box_paragraphs(_box("text", "A claim.", superscript="1"), body_size=11.0) == [
+        Paragraph("A claim.", B)
+    ]
 
 
-def test_text_box_opening_on_a_note_marker_is_a_footnote() -> None:
-    line = {"spans": [_span("1", flags=1), _span("See Smith, p. 12.")], "bbox": [0, 0, 1, 1]}
-    assert _box_paragraphs(LayoutBox(0, 0, 1, 1, "text", textlines=[line])) == []
+def test_small_text_box_opening_on_a_note_marker_is_a_footnote() -> None:
+    spans = [_span("1", flags=1, size=6.0), _span("See Smith, p. 12.", size=8.0)]
+    line = {"spans": spans, "bbox": [0, 0, 1, 1]}
+    assert _box_paragraphs(LayoutBox(0, 0, 1, 1, "text", textlines=[line]), body_size=11.0) == []
+
+
+def test_body_size_text_box_opening_on_a_note_marker_is_kept() -> None:
+    line = {"spans": [_span("3", flags=1), _span("continues the paragraph.")], "bbox": [0, 0, 1, 1]}
+    box = LayoutBox(0, 0, 1, 1, "text", textlines=[line])
+    assert _box_paragraphs(box, body_size=11.0) == [Paragraph("continues the paragraph.", B)]
 
 
 def test_list_item_opening_on_a_raised_bullet_is_kept() -> None:
     line = {"spans": [_span("•", flags=1), _span("First point.")], "bbox": [0, 0, 1, 1]}
     box = LayoutBox(0, 0, 1, 1, "list-item", textlines=[line])
-    assert _box_paragraphs(box) == [Paragraph("First point.", B)]
+    assert _box_paragraphs(box, body_size=11.0) == [Paragraph("First point.", B)]
 
 
 def test_empty_text_box_gives_nothing() -> None:
-    assert _box_paragraphs(_box("text", "  ")) == []
+    assert _box_paragraphs(_box("text", "  "), body_size=11.0) == []
 
 
 def test_table_rows_join_their_cells() -> None:
     box = LayoutBox(0, 0, 1, 1, "table", table={"extract": [["a", None, "b  c"], [None, ""]]})
-    assert _box_paragraphs(box) == [Paragraph("a, b c", ROW)]
+    assert _box_paragraphs(box, body_size=11.0) == [Paragraph("a, b c", ROW)]
 
 
 def test_paragraph_cut_by_page_break_is_joined() -> None:
@@ -123,6 +136,13 @@ def test_outline_entry_passes_over_an_unlisted_heading() -> None:
     assert doc.anchors == {"p1h1": 2, "p1h2": 4}
 
 
+def test_outline_entry_starts_at_a_number_heading_split_from_its_name() -> None:
+    pages = [[Paragraph("x", B), Paragraph("4", H), Paragraph("Fundamentals", H)]]
+    [doc], entries = _spine_and_toc(pages, [[1, "Chapter 4. Fundamentals", 1]])
+    assert [e.href for e in entries] == ["pdf#p1h0"]
+    assert doc.anchors == {"p1h0": 1}
+
+
 def test_sparse_outline_over_many_pages_still_sets_chapters() -> None:
     body = "A sentence long enough to count as body text. " * 40
     pages = [[Paragraph(f"Part {n}", H), Paragraph(body, B)] for n in range(1, 11)]
@@ -170,7 +190,7 @@ _FOOTER = "Downloaded from example.org by guest"
 def _write_pdf(path: Path, pages: list[list[tuple[str, str]]]) -> Path:
     """Pages of ("h", heading) / ("b", body) blocks, a running head and a footer."""
     doc = pymupdf.open()
-    for blocks in pages:
+    for number, blocks in enumerate(pages, start=1):
         page = doc.new_page()
         y = 72
         for kind, text in blocks:
@@ -180,7 +200,7 @@ def _write_pdf(path: Path, pages: list[list[tuple[str, str]]]) -> Path:
             else:
                 page.insert_textbox(pymupdf.Rect(72, y, 523, y + 160), text, fontsize=11)
                 y += 175
-        page.insert_text((290, 40), f"Running Head {page.number + 1}", fontsize=8)
+        page.insert_text((290, 40), f"Running Head {number}", fontsize=8)
         page.insert_text((72, 810), _FOOTER, fontsize=7)
     doc.set_toc([[1, "Chapter One", 1], [1, "Chapter Two", 2]])
     doc.set_metadata({"title": "Tiny PDF", "author": "Ada Author"})
@@ -189,7 +209,7 @@ def _write_pdf(path: Path, pages: list[list[tuple[str, str]]]) -> Path:
 
 
 def test_read_book_from_layout_and_outline(tmp_path: Path) -> None:
-    pages = [
+    pages: list[list[tuple[str, str]]] = [
         [("h", "Chapter One"), ("b", _BODY), ("b", _BODY)],
         [("b", _BODY), ("h", "Chapter Two"), ("b", _BODY)],
         [("b", _BODY)],

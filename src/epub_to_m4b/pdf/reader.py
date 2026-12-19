@@ -9,7 +9,8 @@ point at pages; an entry starts at the page's next unclaimed heading, and
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterable, Sequence
 from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
@@ -54,7 +55,13 @@ def read_book(
         except (RuntimeError, pymupdf.mupdf.FzErrorBase) as exc:  # a damaged page
             raise EpubToM4bError(f"not a readable PDF: {exc}") from exc
 
-        pages = [[p for box in page.boxes for p in _box_paragraphs(box)] for page in layout.pages]
+        body_size = _main_size(
+            b for page in layout.pages for b in page.boxes if b.boxclass == _TEXT_CLASS
+        )
+        pages = [
+            [p for box in page.boxes for p in _box_paragraphs(box, body_size=body_size)]
+            for page in layout.pages
+        ]
         _join_across_pages(pages)
         spine, toc = _spine_and_toc(pages, doc.get_toc())
         title = _meta(doc, "title") or path.stem
@@ -98,8 +105,19 @@ def _meta(doc: pymupdf.Document, key: str) -> str | None:
     return value or None
 
 
-def _box_paragraphs(box: Any) -> list[Paragraph]:
-    """The paragraphs one layout region contributes; ``[]`` for dropped classes."""
+def _main_size(boxes: Iterable[Any]) -> float:
+    """The font size most characters in ``boxes`` are set in; ``0.0`` if none."""
+    chars: Counter[float] = Counter()
+    for box in boxes:
+        for line in box.textlines or ():
+            for span in line["spans"]:
+                chars[round(span["size"], 1)] += len(span["text"])
+    return max(chars, key=chars.__getitem__) if chars else 0.0
+
+
+def _box_paragraphs(box: Any, *, body_size: float) -> list[Paragraph]:
+    """The paragraphs one layout region contributes; ``[]`` for dropped classes.
+    ``body_size`` is the book's main text size (``_main_size``)."""
     if box.boxclass == _TABLE_CLASS:
         rows = (box.table or {}).get("extract") or []
         cells = ([" ".join(str(c).split()) for c in row if c] for row in rows)
@@ -117,10 +135,7 @@ def _box_paragraphs(box: Any) -> list[Paragraph]:
         return []
 
     lines = box.textlines or []
-    # A text region opening on a superscript note marker is a footnote the
-    # model mislabelled; pymupdf4llm's own renderer treats it so too. Not list
-    # items: their bullet glyph is small and raised, so it reads as superscript.
-    if box.boxclass == _TEXT_CLASS and lines and document_layout.is_superscripted(lines[0]):
+    if box.boxclass == _TEXT_CLASS and _is_footnote(box, body_size):
         return []
 
     spans = [
@@ -129,6 +144,20 @@ def _box_paragraphs(box: Any) -> list[Paragraph]:
     # get_plain_text joins the spans and undoes line-end hyphenation.
     text = " ".join(document_layout.get_plain_text(spans).split())
     return [Paragraph(text, kind)] if text else []
+
+
+def _is_footnote(box: Any, body_size: float) -> bool:
+    """A text region the model mislabelled: it opens on a superscript note marker
+    (pymupdf4llm's own renderer checks the same) and is set smaller than the
+    main text, unlike a body paragraph that happens to start with a raised
+    character. List items are never checked: their bullet glyph is small and
+    raised, so it reads as superscript."""
+    lines = box.textlines or []
+    return (
+        bool(lines)
+        and document_layout.is_superscripted(lines[0])
+        and (_main_size([box]) < body_size)
+    )
 
 
 def _join_across_pages(pages: list[list[Paragraph]]) -> None:
@@ -183,10 +212,10 @@ def _spine_and_toc(
         anchor = f"p{page_number}"
         free = headings[index][used[index] :]
         if free:
-            k = _matching_heading(title, [key for _, key in free])
-            anchor = f"{anchor}h{used[index] + k}"
-            anchors[anchor] = free[k][0]
-            used[index] += k + 1
+            first, last = _matching_headings(title, [key for _, key in free])
+            anchor = f"{anchor}h{used[index] + first}"
+            anchors[anchor] = free[first][0]
+            used[index] += last + 1
         else:
             anchors[anchor] = offsets[index]
         entries.append(TocEntry(title, f"{_DOC_HREF}#{anchor}", int(level)))
@@ -194,14 +223,23 @@ def _spine_and_toc(
     return [SpineDoc(_DOC_HREF, _DOC_HREF, paragraphs, frozenset(), anchors)], entries
 
 
-def _matching_heading(title: str, keys: Sequence[str]) -> int:
-    """Index of the heading an outline entry starts at, among a page's unclaimed
-    headings: the first whose text the title ends with (a title may add a label
-    such as "Chapter"), else the first. A heading the outline does not list,
-    such as a closing "Notes" section, is so passed over."""
+def _matching_headings(title: str, keys: Sequence[str]) -> tuple[int, int]:
+    """First and last index of the headings an outline entry starts at, among a
+    page's unclaimed headings: the earliest run of consecutive headings whose
+    joined text the title ends with (a title may add a label such as
+    "Chapter"; a chapter number and its name may be separate regions), else
+    just the first heading. A heading the outline does not list, such as a
+    closing "Notes" section, is so passed over."""
     wanted = heading_key(title)
-    for k, key in enumerate(keys):
-        if key == wanted or (len(key) >= MIN_HEADING_KEY_CHARS and wanted.endswith(f" {key}")):
-            return k
+    for first in range(len(keys)):
+        joined = ""
+        for last in range(first, len(keys)):
+            joined = f"{joined} {keys[last]}".strip()
+            if joined == wanted or (
+                len(joined) >= MIN_HEADING_KEY_CHARS and wanted.endswith(f" {joined}")
+            ):
+                return first, last
+            if len(joined) >= len(wanted):
+                break
 
-    return 0
+    return 0, 0

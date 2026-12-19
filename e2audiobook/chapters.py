@@ -1,10 +1,13 @@
-"""Pure chapter detection: TOC mapping, heading fallback, running headers, stub merge."""
+"""Chapter detection: TOC mapping, heading fallback, running headers and
+repeated edge text, stub merge."""
 
 from __future__ import annotations
 
+import logging
 import posixpath
 import re
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from itertools import pairwise
@@ -12,6 +15,8 @@ from typing import Any
 
 from e2audiobook.book import Chapter, Paragraph, ParagraphKind
 from e2audiobook.errors import E2AudiobookError
+
+logger = logging.getLogger(__name__)
 
 # epub:type tokens marking documents that are never read aloud.
 EXCLUDED_TYPES = frozenset(
@@ -83,6 +88,26 @@ EXCLUDED_LABELS = frozenset(
 MIN_TOC_COVERAGE = 0.30
 MAX_TITLE_BYTES = 140
 RUNNING_HEADER_MIN_DOCS = 3
+# Text that opens or closes the edge paragraph of at least this share of text
+# docs is a watermark or running footer pasted into the body (common in
+# page-per-doc OCR exports), not prose, and is stripped from every doc. High
+# so a formula that opens many chapters (scripture, liturgy) stays read.
+REPEATED_EDGE_MIN_SHARE = 0.8
+# Fewest docs repeated edge text must be pasted onto prose in. Page-per-doc
+# exports have hundreds of docs; a book with one doc per chapter can close
+# most chapters with the same refrain, but rarely has this many chapters.
+REPEATED_EDGE_MIN_DOCS = 50
+# Page exports put a heading or TOC entry on few pages; a book whose docs
+# mostly have one has a doc per chapter or entry (a devotional's days), where
+# a repeated closing line ("Amen.") is prose. Above this share of headed docs
+# nothing is stripped.
+REPEATED_EDGE_MAX_HEADED_SHARE = 0.5
+# Shortest repeated edge text stripped, so a common closing word or phrase
+# shared by chance ("the end.") is kept.
+REPEATED_EDGE_MIN_CHARS = 20
+# Longest repeated edge text counted per doc, in words. Longer text is found
+# by growing a counted run while most copies share the word before it.
+REPEATED_EDGE_MAX_WORDS = 40
 # Depth 1 = only top-level TOC entries start chapters; nested entries stay
 # inside their parent.
 DEFAULT_TOC_DEPTH = 1
@@ -168,6 +193,10 @@ def build_chapters(
     # cannot resolve to another doc that merely shares its file name.
     dropped = [_norm_href(d.href) for d in spine if is_excluded_doc(d)]
     docs = remove_running_headers(split_at_anchors(kept, entries, dropped), book_title)
+    # Any TOC entry, at any depth, marks the doc it starts as a chapter or entry.
+    lookup = _HrefLookup(docs, dropped)
+    toc_docs = {i for e in toc if (i := lookup.find(e.href)) is not None}
+    docs = strip_repeated_edges(docs, toc_docs)
     starts = map_toc_to_spine(entries, docs, dropped)
     text_docs = [i for i, d in enumerate(docs) if d.body_chars > 0]
     covered = {i for i, _ in starts if i in text_docs}
@@ -176,6 +205,12 @@ def build_chapters(
         if text_docs and len(covered) / len(text_docs) >= MIN_TOC_COVERAGE
         else _heading_drafts(docs, min_chars)
     )
+    if not any(d.source in {_TitleSource.TOC, _TitleSource.HEADING} for d in drafts):
+        logger.warning(
+            "warning: %s has no table of contents or chapter headings, so it is one "
+            "chapter; an edition with them (such as the publisher's PDF) chapters properly",
+            book_title,
+        )
     drafts = _merge_stubs(drafts, min_chars, book_title)
     chapters = [_finish(d, n) for n, d in enumerate(drafts, start=1)]
     if not chapters:
@@ -331,6 +366,107 @@ def remove_running_headers(docs: Sequence[SpineDoc], title: str | None) -> list[
         del paras[first]
         out.append(SpineDoc(d.id, d.href, paras, d.epub_types))
     return out
+
+
+def strip_repeated_edges(
+    docs: Sequence[SpineDoc], toc_docs: Set[int] = frozenset()
+) -> list[SpineDoc]:
+    """Strip text that opens the first non-heading paragraph, or closes the
+    last one, of most docs (see ``REPEATED_EDGE_MIN_SHARE``) wherever it appears as
+    whole words: OCR can leave the same watermark mid-paragraph next to a
+    figure. A paragraph left empty is dropped. Docs in ``toc_docs`` (indexes
+    a TOC entry starts) count as headed: see ``REPEATED_EDGE_MAX_HEADED_SHARE``."""
+    text_docs = [i for i, d in enumerate(docs) if d.body_chars > 0]
+    headed = sum(
+        1
+        for i in text_docs
+        if i in toc_docs or any(_is_chapter_heading(p) for p in docs[i].paragraphs)
+    )
+    if headed > len(text_docs) * REPEATED_EDGE_MAX_HEADED_SHARE:
+        return list(docs)
+
+    min_docs = max(REPEATED_EDGE_MIN_DOCS, len(text_docs) * REPEATED_EDGE_MIN_SHARE)
+    out = list(docs)
+    for at_end in (False, True):
+        # Longest first, so a shorter version doesn't split a longer one.
+        for edge in _repeated_edges(out, min_docs, at_end=at_end):
+            pattern = re.compile(rf"(?<!\S){re.escape(edge)}(?!\S)")
+            out = [_strip_text(d, pattern) for d in out]
+    return out
+
+
+def _edge_words(docs: Sequence[SpineDoc], *, at_end: bool) -> list[list[str]]:
+    """The words of each doc's edge non-heading paragraph, reversed for the opening
+    edge so that either edge is a suffix."""
+    out: list[list[str]] = []
+    for doc in docs:
+        body = [p for p in doc.paragraphs if p.kind is not ParagraphKind.HEADING]
+        if body:
+            words = body[-1 if at_end else 0].text.split()
+            out.append(words if at_end else words[::-1])
+    return out
+
+
+def _repeated_edges(docs: Sequence[SpineDoc], min_docs: float, *, at_end: bool) -> list[str]:
+    """The longest word run at that edge shared by ``min_docs`` docs, if it
+    reaches ``REPEATED_EDGE_MIN_CHARS`` and sits next to varying words. When
+    most copies carry a longer version, that version comes first, then the
+    shorter one every copy has."""
+    edges = _edge_words(docs, at_end=at_end)
+    counts = Counter(
+        tuple(words[-n:])
+        for words in edges
+        for n in range(1, min(len(words), REPEATED_EDGE_MAX_WORDS) + 1)
+    )
+    shared = [
+        run
+        for run, count in counts.items()
+        if count >= min_docs and len(" ".join(run)) >= REPEATED_EDGE_MIN_CHARS
+    ]
+    if not shared:
+        return []
+
+    base = list(max(shared, key=len))
+    run = base
+    while True:
+        n = len(run)
+        holders = [words for words in edges if words[-n:] == run]
+        # The word next to each copy pasted onto prose. A copy that is the
+        # whole paragraph doesn't vote: a repeated paragraph (a letter's
+        # sign-off) looks the same as a watermark on a line of its own.
+        neighbours = Counter(words[-n - 1] for words in holders if len(words) > n)
+        if not neighbours:
+            return []
+
+        word, count = neighbours.most_common(1)[0]
+        if count * 2 >= neighbours.total() and count >= REPEATED_EDGE_MIN_DOCS:
+            # Most copies share the next word: the run is longer than counted.
+            run = [word, *run]
+            continue
+        # A watermark pasted onto prose sits next to different words. With
+        # two versions of one (too few share the next word), strip the part
+        # every copy has.
+        if neighbours.total() < REPEATED_EDGE_MIN_DOCS:
+            return []
+
+        runs = [run, base] if run != base else [run]
+        return [" ".join(r if at_end else r[::-1]) for r in runs]
+
+
+def _strip_text(doc: SpineDoc, pattern: re.Pattern[str]) -> SpineDoc:
+    paras: list[Paragraph] = []
+    for p in doc.paragraphs:
+        text = (
+            " ".join(pattern.sub(" ", p.text).split())
+            if p.kind is not ParagraphKind.HEADING
+            else p.text
+        )
+        if text:
+            paras.append(Paragraph(text, p.kind) if text != p.text else p)
+    if paras == doc.paragraphs:
+        return doc
+
+    return SpineDoc(doc.id, doc.href, paras, doc.epub_types)
 
 
 def heading_key(text: str) -> str:

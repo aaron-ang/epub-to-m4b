@@ -64,7 +64,7 @@ pixi run epub-to-m4b convert book.epub --engine openai -o out/
 | `--config PATH`     | no       | TOML config file (default: `$E2M_CONFIG`, then `~/.config/epub-to-m4b/config.toml`) |
 | `-y, --yes`         | no       | Convert without asking after the chapter preview                                    |
 
-`convert` first prints each book's chapters, as `chapters` does, and asks `Proceed with N book(s)? [Y/n]` when stdin is a terminal. `-y` skips the question; without a terminal it is not asked.
+`convert` first prints each book's chapters, as `chapters` does, and asks `Proceed with N book(s)? [Y/n]` when it runs in the foreground of a terminal. `-y` skips the question. Background jobs and redirected or piped runs are not asked and go ahead.
 
 `<subcommand> --help` lists every flag. Rerun the same `convert` to resume an interrupted render.
 

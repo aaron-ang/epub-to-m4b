@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import re
 import sys
 import tempfile
@@ -333,10 +334,11 @@ def _read_batch(
 
 def _confirm(books: Sequence[Book], *, assume_yes: bool) -> bool:
     """Show each book's chapters, then ask whether to convert them. Asks only
-    when stdin is a terminal, so scripted runs go ahead; a closed stdin is a no."""
+    when someone can answer (``_interactive``), so scripted and background runs
+    go ahead; a closed stdin is a no."""
     for book in books:
         _print_chapters(book)
-    if assume_yes or not sys.stdin.isatty():
+    if assume_yes or not _interactive():
         return True
 
     try:
@@ -346,6 +348,19 @@ def _confirm(books: Sequence[Book], *, assume_yes: bool) -> bool:
         return False
 
     return answer.strip().lower() in {"", "y", "yes"}
+
+
+def _interactive() -> bool:
+    """Whether a person sees the prompt and can answer it: stdin and stdout are
+    terminals and this process is the terminal's foreground job. A background
+    job reading the terminal would be stopped by SIGTTIN instead."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return False
+
+    try:
+        return os.tcgetpgrp(sys.stdin.fileno()) == os.getpgrp()
+    except OSError:
+        return False
 
 
 def _convert(book: Book, slug: str, engine: TTSEngine, *, out_dir: Path, cache_dir: Path) -> None:

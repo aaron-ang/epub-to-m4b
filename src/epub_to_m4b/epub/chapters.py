@@ -243,12 +243,21 @@ class _HrefLookup:
     """Spine index by TOC href. Keys are tried most exact first: path with
     fragment, path, file name with fragment, file name; so a fragment finds
     the piece ``split_at_anchors`` cut there, and a TOC whose hrefs are
-    relative to another folder still finds its documents."""
+    relative to another folder still finds its documents. A file name only
+    resolves when one path in the spine has it."""
 
     def __init__(self, docs: Sequence[SpineDoc]) -> None:
         self._tables: tuple[dict[str, int], ...] = ({}, {}, {}, {})
+        paths_by_name: dict[str, set[str]] = {}
+        for d in docs:
+            path = _norm_href(d.href)
+            paths_by_name.setdefault(posixpath.basename(path), set()).add(path)
         for i, d in enumerate(docs):
-            for table, key in zip(self._tables, _href_keys(d.href), strict=True):
+            keys = _href_keys(d.href)
+            # A file name shared by two paths (part1/index.xhtml,
+            # part2/index.xhtml) names neither, so only full paths resolve them.
+            unique = len(paths_by_name[keys[3]]) == 1
+            for table, key in zip(self._tables[: 4 if unique else 2], keys, strict=False):
                 table.setdefault(key, i)
 
     def find(self, href: str) -> int | None:

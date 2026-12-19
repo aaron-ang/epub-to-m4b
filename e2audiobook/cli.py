@@ -439,7 +439,7 @@ def _m4b_is_current(
     except E2AudiobookError, ValueError:
         return False
 
-    return len(probe.get("chapters", [])) == expected_chapters
+    return len(probe.chapters) == expected_chapters
 
 
 def _hms(seconds: float) -> str:

@@ -28,17 +28,17 @@ letting a corrupt entry wedge the pipeline.
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from pydantic import ValidationError
 
 from e2audiobook.book import AudioClip
+from e2audiobook.schema import ResponseModel
 
 CLIP_KEY_LENGTH = 32
 FINGERPRINT_DIR_LENGTH = 16
@@ -152,8 +152,7 @@ def store_clip(cache_dir: Path, engine_fingerprint: str, key: str, clip: AudioCl
     atomic_replace(path, write_body)
 
 
-@dataclass(frozen=True, slots=True)
-class ChapterManifest:
+class ChapterManifest(ResponseModel):
     """Everything needed to decide whether a chapter's cached flac is still
     current, and (if it is) to reconstruct per-sentence offsets without
     touching ffmpeg or re-running ``audio/assemble.py``.
@@ -168,30 +167,6 @@ class ChapterManifest:
     gap_after: tuple[float, ...]
     offsets: Offsets
     duration: float
-
-    def to_json(self) -> str:
-        return json.dumps(
-            {
-                "engine_fingerprint": self.engine_fingerprint,
-                "sample_rate": self.sample_rate,
-                "clip_keys": list(self.clip_keys),
-                "gap_after": list(self.gap_after),
-                "offsets": [list(pair) for pair in self.offsets],
-                "duration": self.duration,
-            }
-        )
-
-    @staticmethod
-    def from_json(text: str) -> ChapterManifest:
-        data = json.loads(text)
-        return ChapterManifest(
-            engine_fingerprint=str(data["engine_fingerprint"]),
-            sample_rate=int(data["sample_rate"]),
-            clip_keys=tuple(data["clip_keys"]),
-            gap_after=tuple(float(g) for g in data["gap_after"]),
-            offsets=tuple((float(start), float(end)) for start, end in data["offsets"]),
-            duration=float(data["duration"]),
-        )
 
     def describes(
         self,
@@ -232,8 +207,8 @@ def load_chapter_manifest(
         return None
 
     try:
-        return ChapterManifest.from_json(path.read_text(encoding="utf-8"))
-    except OSError, ValueError, KeyError, TypeError:
+        return ChapterManifest.model_validate_json(path.read_bytes())
+    except OSError, ValidationError:
         return None
 
 
@@ -304,10 +279,16 @@ def store_chapter(
     )
 
     def write_manifest(tmp_path: Path) -> None:
-        tmp_path.write_text(manifest.to_json(), encoding="utf-8")
+        tmp_path.write_text(manifest.model_dump_json(), encoding="utf-8")
 
     atomic_replace(chapter_manifest_path(out_dir, book_sha256, chapter_index), write_manifest)
     return manifest
+
+
+class _EncodeStamp(ResponseModel):
+    """``encode.json``: the digest of the arguments the m4b was encoded with."""
+
+    settings_digest: str
 
 
 def encode_stamp_path(out_dir: Path, book_sha256: str) -> Path:
@@ -318,9 +299,9 @@ def load_encode_digest(out_dir: Path, book_sha256: str) -> str | None:
     """The digest recorded after the last successful m4b encode; ``None``
     (missing or unreadable) means "unknown settings", i.e. rebuild."""
     try:
-        data = json.loads(encode_stamp_path(out_dir, book_sha256).read_text(encoding="utf-8"))
-        return str(data["settings_digest"])
-    except OSError, ValueError, KeyError, TypeError:
+        stamp = encode_stamp_path(out_dir, book_sha256).read_bytes()
+        return _EncodeStamp.model_validate_json(stamp).settings_digest
+    except OSError, ValidationError:
         return None
 
 
@@ -335,6 +316,8 @@ def store_encode_digest(out_dir: Path, book_sha256: str, digest: str) -> None:
     """Record ``digest`` once the m4b it describes is in place."""
 
     def write_body(tmp_path: Path) -> None:
-        tmp_path.write_text(json.dumps({"settings_digest": digest}), encoding="utf-8")
+        tmp_path.write_text(
+            _EncodeStamp(settings_digest=digest).model_dump_json(), encoding="utf-8"
+        )
 
     atomic_replace(encode_stamp_path(out_dir, book_sha256), write_body)

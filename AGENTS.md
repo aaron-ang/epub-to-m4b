@@ -19,7 +19,8 @@ epub/reader ─> chapters      ─> text/normalize + split ─> synth/orchestrat
 | Path                 | Responsibility                                                 |
 |----------------------|----------------------------------------------------------------|
 | `cli.py`             | argparse: `chapters` / `dump-text` / `convert` (many books, one engine, failures skipped, chapter preview + confirm); atomic encode |
-| `config.py`          | Config path resolution; `[engine.*]` tables -> `AppConfig`; unknown `E2A_*` env vars rejected; pre-rename dir warnings |
+| `config.py`          | `Settings` (pydantic-settings: `E2A_*`, legacy `E2M_*` aliases); config path resolution; whole TOML file validated -> `AppConfig`; unknown `E2A_*` env vars rejected; pre-rename dir warnings |
+| `schema.py`          | Pydantic bases for outside data: `ConfigModel` (strict, unknown keys rejected), `SidecarConfig` (`cache_dir` from validation context), `ResponseModel` (server and cache JSON, unknown fields ignored) |
 | `book.py`            | `Book`, `Chapter`, `Paragraph`, `Sentence`, `AudioClip`        |
 | `errors.py`          | `E2AudiobookError`: base for user-facing errors; CLI exit 1      |
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |
@@ -41,6 +42,7 @@ epub/reader ─> chapters      ─> text/normalize + split ─> synth/orchestrat
 
 - Engines receive plain text only: no files, SSML, or silence. The orchestrator owns gaps.
 - `audio/` owns files; everything upstream works with in-memory dataclasses.
+- Data from outside (config TOML, env vars, server JSON, cache manifests) is validated by pydantic models from `schema.py`; in-memory domain types stay dataclasses.
 - No inline `[break]`/`[pause]` markers. Gaps are `Sentence.gap_after`, computed deterministically from punctuation and position (paragraph end, chapter end, heading). `audio/assemble.py` trims each clip's own edge silence to `_EDGE_PAD_SECONDS` first, so pauses are the gap plus at most that pad per edge.
 - API keys come from the env var named by `api_key_env`, read in `tts/registry.py` only. Never in TOML, never in engines.
 - Engine-specific behaviour lives in that engine's module, not the ABC. Sidecar lifecycle (spawn/adopt, health poll, busy-wait, child env) lives in `tts/sidecar.py` behind `SidecarPolicy` and is shared by every sidecar engine.
@@ -110,9 +112,9 @@ Engine notes:
 
 ## Adding an engine
 
-1. Create `tts/<name>.py` with a frozen `<Name>Config` dataclass and a `TTSEngine` subclass.
+1. Create `tts/<name>.py` with a `<Name>Config` model and a `TTSEngine` subclass.
 2. Sidecar engine? Use `start_or_adopt` + `post_until_free` from `tts/sidecar.py`; pass engine-specific env via `env=`.
-3. Add an `AppConfig` field in `config.py` and a `_build_engine_config` call in `load_config` (accepted keys are derived from the dataclass fields; pass `required=`).
+3. Make `<Name>Config` a `schema.ConfigModel` (`SidecarConfig` for a sidecar engine, which gets `cache_dir`) and add it as an optional `AppConfig` field in `config.py`. Fields without defaults are required keys; add a hint to `_MISSING_HINTS` if the error needs one.
 4. Add a factory to `_ENGINES` in `tts/registry.py`. Read the API key there via `_api_key`.
 5. Add tests using `httpx.MockTransport`.
 

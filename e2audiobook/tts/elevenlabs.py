@@ -16,6 +16,7 @@ from typing import ClassVar
 import httpx
 
 from e2audiobook.book import AudioClip
+from e2audiobook.schema import ConfigModel
 from e2audiobook.tts.base import TTSEngine, fingerprint_digest
 from e2audiobook.tts.http import new_client, pcm_response_to_clip, request_with_retry
 
@@ -28,8 +29,7 @@ _SAMPLE_RATE = 24000
 _MAX_CHARS = 1000
 
 
-@dataclass(frozen=True)
-class ElevenLabsConfig:
+class ElevenLabsConfig(ConfigModel):
     voice_id: str
     model_id: str = "eleven_multilingual_v2"
     base_url: str = "https://api.elevenlabs.io"

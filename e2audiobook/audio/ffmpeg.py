@@ -13,9 +13,11 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, cast
+
+from pydantic import Field
 
 from e2audiobook.errors import E2AudiobookError
+from e2audiobook.schema import ResponseModel
 
 FFMPEG = "ffmpeg"
 FFPROBE = "ffprobe"
@@ -168,6 +170,17 @@ def run_with_progress(args: Sequence[str], progress: Callable[[float], None]) ->
             raise FFmpegError(f"{args[0]} failed (exit {proc.returncode}): {stderr.read().strip()}")
 
 
-def probe_chapters(m4b_path: Path) -> dict[str, Any]:
-    output = run_command(ffprobe_chapters_command(m4b_path))
-    return cast(dict[str, Any], json.loads(output))
+class ProbedChapter(ResponseModel):
+    tags: dict[str, str] = Field(default_factory=dict)
+
+
+class ChapterProbe(ResponseModel):
+    """The part of ``ffprobe -show_chapters -of json`` output this tool reads."""
+
+    chapters: list[ProbedChapter] = Field(default_factory=list)
+
+
+def probe_chapters(m4b_path: Path) -> ChapterProbe:
+    """Raises ``ValueError`` (a ``ValidationError``) if ffprobe's output isn't
+    the expected JSON."""
+    return ChapterProbe.model_validate_json(run_command(ffprobe_chapters_command(m4b_path)))

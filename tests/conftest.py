@@ -108,6 +108,9 @@ def _no_legacy_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # The real pre-rename dirs must not leak warnings into tests.
     monkeypatch.setattr(config, "_LEGACY_CONFIG_DIR", tmp_path / "legacy-config")
     monkeypatch.setattr(config, "_LEGACY_CACHE_DIR", tmp_path / "legacy-cache")
+    # Nor may pre-rename env vars from the developer's shell override test dirs.
+    for name in config.Settings.model_fields:
+        monkeypatch.delenv(f"E2M_{name.upper()}", raising=False)
 
 
 @pytest.fixture(scope="session", autouse=True)

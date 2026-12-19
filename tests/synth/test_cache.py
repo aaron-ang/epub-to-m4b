@@ -238,7 +238,7 @@ def test_chapter_manifest_round_trips_through_json() -> None:
         offsets=((0.0, 1.0), (1.1, 2.0)),
         duration=2.0,
     )
-    assert cache.ChapterManifest.from_json(manifest.to_json()) == manifest
+    assert cache.ChapterManifest.model_validate_json(manifest.model_dump_json()) == manifest
 
 
 def test_store_chapter_returns_what_write_audio_measured_and_lands_the_flac(

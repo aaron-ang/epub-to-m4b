@@ -16,7 +16,7 @@ from epub_to_m4b.epub.chapters import (
     build_chapters,
     flatten_toc,
 )
-from epub_to_m4b.epub.html import parse_document
+from epub_to_m4b.epub.html import parse_anchored
 
 __all__ = ["SpineDoc", "read_book", "read_spine"]
 
@@ -71,8 +71,8 @@ def _spine_docs(ebook: Any) -> list[SpineDoc]:
         item = ebook.get_item_with_id(idref)
         if item is None or not _is_document(item):
             continue
-        paragraphs, epub_types = parse_document(item.get_content())
-        docs.append(SpineDoc(str(idref), str(item.get_name()), paragraphs, epub_types))
+        paragraphs, epub_types, anchors = parse_anchored(item.get_content())
+        docs.append(SpineDoc(str(idref), str(item.get_name()), paragraphs, epub_types, anchors))
     return docs
 
 

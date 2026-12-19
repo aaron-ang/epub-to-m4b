@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from epub_to_m4b.book import Paragraph, ParagraphKind
-from epub_to_m4b.epub.html import parse_document
+from epub_to_m4b.epub.html import parse_anchored, parse_document
 
 H = ParagraphKind.HEADING
 B = ParagraphKind.BODY
@@ -185,3 +185,14 @@ def test_bare_note_markers_dropped() -> None:
 
 def test_bracketed_words_and_long_numbers_kept() -> None:
     assert paras("<p>Quote [sic] from [2024].</p>") == [("Quote [sic] from [2024].", B)]
+
+
+def test_parse_anchored_maps_ids_to_paragraph_index() -> None:
+    doc = (
+        '<html><body id="b"><h1 id="top">T</h1><p>one</p>'
+        '<section id="s2"><h2>Two</h2><p><a id="deep"></a>two</p></section>'
+        '<p>three <span id="inl">x</span></p><div id="end"></div></body></html>'
+    )
+    paras, _, anchors = parse_anchored(doc)
+    assert [p.text for p in paras] == ["T", "one", "Two", "two", "three x"]
+    assert anchors == {"top": 0, "s2": 2, "deep": 3, "inl": 4, "end": 5}

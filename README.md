@@ -264,7 +264,7 @@ A clip is one sentence, or several short ones packed together, so it always ends
 
 ## Contributing
 
-`pixi run check` runs ruff, mypy --strict and pytest. Workflow: [CONTRIBUTING.md](https://github.com/aaron-ang/e2audiobook/blob/main/CONTRIBUTING.md). Module layout and conventions: [AGENTS.md](https://github.com/aaron-ang/e2audiobook/blob/main/AGENTS.md).
+`pixi run check` runs ruff, ty and pytest. Workflow: [CONTRIBUTING.md](https://github.com/aaron-ang/e2audiobook/blob/main/CONTRIBUTING.md). Module layout and conventions: [AGENTS.md](https://github.com/aaron-ang/e2audiobook/blob/main/AGENTS.md).
 
 ## License
 

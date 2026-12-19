@@ -8,7 +8,7 @@
       "enabled": false
     },
     {
-      "description": "Python minor bumps are a migration, not an update: requires-python, ruff and mypy pin 3.14, and conda-forge must first build pynini and editdistance for the new version",
+      "description": "Python minor bumps are a migration, not an update: requires-python, ruff and ty pin 3.14, and conda-forge must first build pynini and editdistance for the new version",
       "matchPackageNames": ["python"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false

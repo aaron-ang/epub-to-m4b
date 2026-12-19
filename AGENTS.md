@@ -33,7 +33,7 @@ epub/reader ─> chapters      ─> text/normalize + split ─> synth/orchestrat
 | `audio/`             | Chapter assembly, ffmpeg, metadata, VTT                        |
 | `tests/`             | Mirrors `e2audiobook/`; `tests/helpers.py` shared builders      |
 | `.github/workflows/` | CI + release                                                   |
-| `pyproject.toml`     | Deps, pixi workspace + tasks, ruff, mypy, pytest markers + `addopts` |
+| `pyproject.toml`     | Deps, pixi workspace + tasks, ruff, ty, pytest markers + `addopts` |
 | `pixi.lock`          | Locked conda-forge + PyPI environment for every pixi platform  |
 | `renovate.json`      | Renovate: weekly dependency PRs + `pixi.lock` maintenance; pynini/openfst pinned |
 
@@ -136,11 +136,11 @@ Engine notes:
 
 ## Tooling
 
-Python 3.14 (`requires-python`, pixi `python`, ruff `py314`, mypy `python_version`). [pixi](https://pixi.sh) manages the environment: Python, `pynini`/OpenFst and `editdistance` from conda-forge, everything else from PyPI, the project itself editable; dev tools come from the `dev` feature, part of the default environment.
+Python 3.14 (`requires-python`, pixi `python`, ruff `py314`, ty `python-version`). [pixi](https://pixi.sh) manages the environment: Python, `pynini`/OpenFst and `editdistance` from conda-forge, everything else from PyPI, the project itself editable; dev tools come from the `dev` feature, part of the default environment.
 
 ```bash
 pixi install        # create .pixi/envs/default from pixi.lock
-pixi run check      # ruff check + ruff format --check + mypy --strict + pytest
+pixi run check      # ruff check + ruff format --check + ty check + pytest
 pixi run format     # ruff format + ruff check --fix
 pixi run coverage   # pytest --cov --cov-report=term-missing
 ```

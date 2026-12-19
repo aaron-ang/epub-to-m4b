@@ -42,6 +42,50 @@ def test_read_spine_order_and_hrefs(tiny_epub: Path) -> None:
     assert spine[0].epub_types == frozenset()
 
 
+_HTML_OPF = """<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="uid" version="2.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Scanned Book</dc:title>
+    <dc:language>en</dc:language>
+    <dc:identifier id="uid">urn:uuid:9012</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="p1" href="page_1.html" media-type="text/html"/>
+    <item id="p2" href="page_2.html" media-type="text/html"/>
+  </manifest>
+  <spine toc="ncx">
+    <itemref idref="p1"/>
+    <itemref idref="p2"/>
+  </spine>
+</package>
+"""
+
+_EMPTY_NCX = """<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head><meta name="dtb:uid" content="urn:uuid:9012"/></head>
+  <docTitle><text>Scanned Book</text></docTitle>
+  <navMap/>
+</ncx>
+"""
+
+
+def test_text_html_spine_items_are_read(tmp_path: Path) -> None:
+    # Internet Archive scans declare their pages as text/html, which ebooklib
+    # types as unknown rather than as documents; the pages are still the book.
+    path = tmp_path / "scanned.epub"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        zf.writestr("META-INF/container.xml", CONTAINER_XML)
+        zf.writestr("OEBPS/content.opf", _HTML_OPF)
+        zf.writestr("OEBPS/toc.ncx", _EMPTY_NCX)
+        for name in ("page_1.html", "page_2.html"):
+            zf.writestr(f"OEBPS/{name}", xhtml(f"<p>{_BODY}</p>"))
+    assert [d.id for d in read_spine(path)] == ["p1", "p2"]
+    book = read_book(path)
+    assert [c.source_ids for c in book.chapters] == [("p1", "p2")]
+
+
 _NOTES_OPF = """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" unique-identifier="uid" version="2.0">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">

@@ -4,7 +4,9 @@ import hashlib
 import inspect
 import os
 import stat
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -81,7 +83,7 @@ def test_store_clip_writes_via_temp_file_then_replace(
     seen_tmp_names: list[str] = []
     real_replace = cache.os.replace
 
-    def spy_replace(src: object, dst: object) -> None:
+    def spy_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
         seen_tmp_names.append(str(src))
         real_replace(src, dst)
 
@@ -331,10 +333,12 @@ def test_store_chapter_writes_manifest_only_after_flac_is_in_place(
 ) -> None:
     real_atomic_replace = cache.atomic_replace
 
-    def spy_atomic_replace(final_path: Path, write_body: object, **kwargs: object) -> None:
+    def spy_atomic_replace(
+        final_path: Path, write_body: Callable[[Path], None], **kwargs: Any
+    ) -> None:
         if final_path.suffix == ".json":
             raise RuntimeError("simulated crash before manifest lands")
-        real_atomic_replace(final_path, write_body, **kwargs)  # type: ignore[arg-type]
+        real_atomic_replace(final_path, write_body, **kwargs)
 
     monkeypatch.setattr(cache, "atomic_replace", spy_atomic_replace)
     with pytest.raises(RuntimeError, match="simulated crash"):

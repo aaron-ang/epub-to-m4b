@@ -4,6 +4,7 @@ import json
 import math
 import threading
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -40,14 +41,13 @@ def _config(tmp_path: Path, **overrides: object) -> DramaConfig:
     ref = tmp_path / "voice.wav"
     if not ref.exists():
         _wav(ref)
-    values: dict[str, object] = {
-        "command": ["vllm", "serve", _MODEL, "--omni"],
-        "reference_audio": ref,
-        "reference_text": "Reference words.",
-        "cache_dir": tmp_path / "cache",
-    }
-    values.update(overrides)
-    return DramaConfig(**values)  # type: ignore[arg-type]
+    defaults = DramaConfig(
+        command=["vllm", "serve", _MODEL, "--omni"],
+        reference_audio=ref,
+        reference_text="Reference words.",
+        cache_dir=tmp_path / "cache",
+    )
+    return replace(defaults, **overrides)
 
 
 def _transport(

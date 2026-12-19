@@ -26,7 +26,7 @@ import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import TYPE_CHECKING, get_args, get_origin, get_type_hints
+from typing import TYPE_CHECKING, cast, get_args, get_origin, get_type_hints
 
 from epub_to_m4b.errors import EpubToM4bError
 from epub_to_m4b.tts.breeze import BreezeConfig
@@ -120,10 +120,13 @@ def _load_toml(path: Path, *, explicit: bool) -> dict[str, object]:
 def _sub_table(data: Mapping[str, object], *keys: str) -> Mapping[str, object] | None:
     node: object = data
     for key in keys:
-        if not isinstance(node, Mapping) or key not in node:
+        if not isinstance(node, Mapping):
             return None
-        node = node[key]
-    return node if isinstance(node, Mapping) else None
+        table = cast("Mapping[str, object]", node)
+        if key not in table:
+            return None
+        node = table[key]
+    return cast("Mapping[str, object]", node) if isinstance(node, Mapping) else None
 
 
 def _command_coercer(section: str) -> Callable[[object], object]:
@@ -149,7 +152,7 @@ def _check_type(section: str, key: str, value: object, annotation: object) -> ob
     origin = get_origin(annotation)
     if annotation in (str, bool):
         ok = type(value) is annotation
-        expected = annotation.__name__
+        expected = "str" if annotation is str else "bool"
     elif annotation is int:
         ok = type(value) is int
         expected = "int"

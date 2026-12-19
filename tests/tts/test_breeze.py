@@ -5,6 +5,7 @@ import json
 import logging
 import subprocess
 from collections.abc import Callable
+from dataclasses import replace
 from email.message import Message
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -45,7 +46,7 @@ def _parse_multipart(request: httpx.Request) -> dict[str, str]:
         if part.get_param("filename", header="content-disposition"):
             continue
         payload = part.get_payload(decode=True)
-        fields[str(name)] = payload.decode("utf-8") if payload is not None else ""
+        fields[str(name)] = payload.decode("utf-8") if isinstance(payload, bytes) else ""
     return fields
 
 
@@ -85,13 +86,12 @@ def _retry_limit(text: str) -> float:
 
 
 def _config(tmp_path: Path, **overrides: object) -> BreezeConfig:
-    defaults: dict[str, object] = {
-        "command": ["fake-breeze-command", "some/model-repo"],
-        "cache_dir": tmp_path / "cache",
-        "port": 7861,
-    }
-    defaults.update(overrides)
-    return BreezeConfig(**defaults)  # type: ignore[arg-type]
+    defaults = BreezeConfig(
+        command=["fake-breeze-command", "some/model-repo"],
+        cache_dir=tmp_path / "cache",
+        port=7861,
+    )
+    return replace(defaults, **overrides)
 
 
 def test_reference_voice_created_on_first_use_and_reused_on_second(tmp_path: Path) -> None:
@@ -321,7 +321,7 @@ def test_segment_count_mismatch_raises_clear_error(tmp_path: Path) -> None:
 
 
 def test_fingerprint_is_stable_and_changes_with_reference_voice(tmp_path: Path) -> None:
-    def make_handler(reference_pcm: bytes) -> object:
+    def make_handler(reference_pcm: bytes) -> Callable[[httpx.Request], httpx.Response]:
         def handler(request: httpx.Request) -> httpx.Response:
             if request.url.path == "/health":
                 return _health_response()
@@ -430,7 +430,7 @@ def test_spawn_respects_already_set_triton_ptxas_path(
 
 
 def _ready_transport(
-    batch_fields: list[dict[str, str]] | None = None, **model: object
+    batch_fields: list[dict[str, str]] | None = None, /, **model: object
 ) -> httpx.MockTransport:
     """An adopted, healthy sidecar that answers every batch text with a short clip."""
 

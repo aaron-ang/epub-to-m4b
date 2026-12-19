@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from epub_to_m4b.book import Paragraph, ParagraphKind
+from collections.abc import Sequence
+
+from epub_to_m4b.book import Chapter, Paragraph, ParagraphKind
 from epub_to_m4b.epub.chapters import (
     SpineDoc,
     TocEntry,
@@ -31,8 +33,8 @@ def toc(*items: tuple[str, str] | tuple[str, str, int]) -> list[TocEntry]:
     return [TocEntry(t, h, d[0] if d else 1) for t, h, *d in items]
 
 
-def titles(chapters: list[object]) -> list[str]:
-    return [getattr(c, "title") for c in chapters]  # noqa: B009
+def titles(chapters: Sequence[Chapter]) -> list[str]:
+    return [c.title for c in chapters]
 
 
 # --- flatten_toc -----------------------------------------------------------
@@ -91,6 +93,15 @@ def test_toc_fragment_resolved_by_file_name_still_splits() -> None:
     c = doc("c", ("One", H), LONG, ("Two", H), LONG, href="Text/c.xhtml", anchors={"two": 2})
     chapters = build_chapters([c], toc(("One", "c.xhtml"), ("Two", "c.xhtml#two")), TITLE)
     assert titles(chapters) == ["One", "Two"]
+
+
+def test_file_name_shared_by_two_paths_resolves_neither() -> None:
+    one = doc("a", ("One", H), LONG, ("Sec", H), LONG, href="p1/index.xhtml", anchors={"s": 2})
+    two = doc("b", ("Two", H), LONG, ("Sec", H), LONG, href="p2/index.xhtml", anchors={"s": 2})
+    entries = toc(("One", "p1/index.xhtml"), ("Two", "p2/index.xhtml"), ("Sec", "index.xhtml#s"))
+    chapters = build_chapters([one, two], entries, TITLE)
+    assert titles(chapters) == ["One", "Two"]
+    assert [c.source_ids for c in chapters] == [("a",), ("b",)]
 
 
 def test_toc_fragment_starts_chapter_mid_document() -> None:

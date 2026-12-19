@@ -128,6 +128,13 @@ def test_toc_entry_for_an_excluded_doc_does_not_resolve_to_a_namesake() -> None:
     assert titles(build_chapters([cover, one], entries, TITLE)) == ["Chapter 1"]
 
 
+def test_excluded_namesake_does_not_block_an_equally_close_kept_doc() -> None:
+    cover = doc("c", ("Cover", H), href="cover/index.xhtml", types=frozenset({"cover"}))
+    body = doc("b", ("One", H), LONG, ("Two", H), LONG, href="body/index.xhtml", anchors={"c2": 2})
+    entries = toc(("One", "index.xhtml#c1"), ("Two", "index.xhtml#c2"))
+    assert titles(build_chapters([cover, body], entries, TITLE)) == ["One", "Two"]
+
+
 def test_file_name_shared_by_two_paths_resolves_neither() -> None:
     one = doc("a", ("One", H), LONG, ("Sec", H), LONG, href="p1/index.xhtml", anchors={"s": 2})
     two = doc("b", ("Two", H), LONG, ("Sec", H), LONG, href="p2/index.xhtml", anchors={"s": 2})

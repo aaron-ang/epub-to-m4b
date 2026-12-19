@@ -192,12 +192,14 @@ def split_at_anchors(docs: Sequence[SpineDoc], entries: Sequence[TocEntry]) -> l
     entry's chapter starts at its anchor instead of the top of the file. A
     piece's id and href keep the fragment, so ``map_toc_to_spine`` resolves
     the entry to that piece. Unknown fragments, and fragments on the first
-    paragraph or past the last, leave the doc whole."""
-    by_path = {_norm_href(d.href): d for d in docs}
+    paragraph or past the last, leave the doc whole. Hrefs resolve as in
+    ``map_toc_to_spine``: by path, else by file name."""
+    lookup = _HrefLookup(docs)
     cuts: dict[str, list[str]] = {}
     for entry in entries:
         path, _, fragment = entry.href.partition("#")
-        doc = by_path.get(_norm_href(path))
+        i = lookup.find(path)
+        doc = None if i is None else docs[i]
         if doc is None or not 0 < doc.anchors.get(fragment, 0) < len(doc.paragraphs):
             continue
         fragments = cuts.setdefault(doc.href, [])
@@ -223,21 +225,12 @@ def map_toc_to_spine(
 
     A fragment resolves to the piece ``split_at_anchors`` cut there, otherwise
     to its document's first piece."""
-    by_target: dict[str, int] = {}
-    by_base: dict[str, int] = {}
-    for i, d in enumerate(docs):
-        by_target.setdefault(_norm_target(d.href), i)
-        by_base.setdefault(posixpath.basename(_norm_href(d.href)), i)
+    lookup = _HrefLookup(docs)
     out: list[tuple[int, TocEntry]] = []
     seen: set[int] = set()
     last = -1
     for entry in entries:
-        href = _norm_href(entry.href)
-        idx = by_target.get(_norm_target(entry.href))
-        if idx is None:
-            idx = by_target.get(href)
-        if idx is None:
-            idx = by_base.get(posixpath.basename(href))
+        idx = lookup.find(entry.href)
         if idx is None or idx in seen or idx < last:
             continue
         seen.add(idx)
@@ -246,10 +239,28 @@ def map_toc_to_spine(
     return out
 
 
-def _norm_target(href: str) -> str:
-    """``_norm_href`` with the fragment kept, so pieces of one document stay distinct."""
+class _HrefLookup:
+    """Spine index by TOC href. Keys are tried most exact first: path with
+    fragment, path, file name with fragment, file name; so a fragment finds
+    the piece ``split_at_anchors`` cut there, and a TOC whose hrefs are
+    relative to another folder still finds its documents."""
+
+    def __init__(self, docs: Sequence[SpineDoc]) -> None:
+        self._tables: tuple[dict[str, int], ...] = ({}, {}, {}, {})
+        for i, d in enumerate(docs):
+            for table, key in zip(self._tables, _href_keys(d.href), strict=True):
+                table.setdefault(key, i)
+
+    def find(self, href: str) -> int | None:
+        keys = _href_keys(href)
+        return next((t[k] for t, k in zip(self._tables, keys, strict=True) if k in t), None)
+
+
+def _href_keys(href: str) -> tuple[str, str, str, str]:
+    path = _norm_href(href)
+    name = posixpath.basename(path)
     _, sep, fragment = href.partition("#")
-    return _norm_href(href) + sep + fragment
+    return path + sep + fragment, path, name + sep + fragment, name
 
 
 def _norm_href(href: str) -> str:
@@ -264,7 +275,7 @@ def remove_running_headers(docs: Sequence[SpineDoc], title: str | None) -> list[
     if not title:
         return list(docs)
 
-    key = _heading_key(title)
+    key = heading_key(title)
     hits = [i for i, d in enumerate(docs) if _first_heading_key(d) == key]
     if len(hits) < RUNNING_HEADER_MIN_DOCS:
         return list(docs)
@@ -282,13 +293,14 @@ def remove_running_headers(docs: Sequence[SpineDoc], title: str | None) -> list[
     return out
 
 
-def _heading_key(text: str) -> str:
+def heading_key(text: str) -> str:
+    """``text`` casefolded with punctuation dropped, for comparing titles."""
     return " ".join(_NON_WORD_RE.sub("", text.casefold()).split())
 
 
 def _first_heading_key(doc: SpineDoc) -> str | None:
     heading = next((p for p in doc.paragraphs if p.kind is ParagraphKind.HEADING), None)
-    return _heading_key(heading.text) if heading else None
+    return heading_key(heading.text) if heading else None
 
 
 def _toc_drafts(
@@ -338,7 +350,7 @@ def _is_chapter_heading(p: Paragraph) -> bool:
     """Headings too short to be titles (stray superscripts, symbols) do not open chapters."""
     if p.kind is not ParagraphKind.HEADING:
         return False
-    return len(_heading_key(p.text)) >= MIN_HEADING_KEY_CHARS or bool(_BARE_NUMBER_RE.match(p.text))
+    return len(heading_key(p.text)) >= MIN_HEADING_KEY_CHARS or bool(_BARE_NUMBER_RE.match(p.text))
 
 
 def _heading_drafts(docs: Sequence[SpineDoc], min_chars: int) -> list[_Draft]:
@@ -396,7 +408,7 @@ def _absorb(
         return _Draft(head.title, head.source, docs, paragraphs)
 
     labelled = head.source in (_TitleSource.TOC, _TitleSource.HEADING) and head.title
-    if labelled and _heading_key(head.title) != _heading_key(book_title):
+    if labelled and heading_key(head.title) != heading_key(book_title):
         combined = f"{head.title} — {tail.title}"
         if len(combined.encode()) <= MAX_TITLE_BYTES:
             return _Draft(combined, tail.source, docs, paragraphs)

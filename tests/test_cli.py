@@ -467,6 +467,7 @@ def setup_stops(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _convert_typing(book: Path, answers: str, monkeypatch: pytest.MonkeyPatch, *flags: str) -> int:
     monkeypatch.setattr(sys, "stdin", _Tty(answers))
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
     return main(["convert", str(book), "--engine", "silence", "-o", "out", *flags])
 
 
@@ -534,7 +535,36 @@ def test_convert_declined_still_reports_unreadable_books(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr(sys, "stdin", _Tty("n\n"))
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
     missing = tmp_path / "missing.epub"
     argv = ["convert", str(tiny_epub), str(missing), "--engine", "silence", "-o", "out"]
     assert main(argv) == 1
     assert f"failed 1 of 2 books:\n  {missing}\n" in capsys.readouterr().err
+
+
+class _TtyFd(_Tty):
+    def fileno(self) -> int:
+        return 0
+
+
+@pytest.mark.parametrize(
+    ("stdin", "stdout", "foreground", "expected"),
+    [
+        (_TtyFd(), _TtyFd(), True, True),
+        (_TtyFd(), _TtyFd(), False, False),  # `convert ... &`
+        (_TtyFd(), io.StringIO(), True, False),  # stdout redirected to a log
+        (io.StringIO(), _TtyFd(), True, False),  # piped or closed stdin
+    ],
+)
+def test_interactive_only_for_a_foreground_terminal(
+    stdin: io.StringIO,
+    stdout: io.StringIO,
+    foreground: bool,
+    expected: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "stdin", stdin)
+    monkeypatch.setattr(sys, "stdout", stdout)
+    monkeypatch.setattr(cli.os, "getpgrp", lambda: 7)
+    monkeypatch.setattr(cli.os, "tcgetpgrp", lambda _fd: 7 if foreground else 8)
+    assert cli._interactive() is expected

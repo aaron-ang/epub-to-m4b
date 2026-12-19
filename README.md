@@ -199,7 +199,7 @@ Each detected chapter becomes a chapter marker in the `.m4b`.
 
 [PyMuPDF](https://pymupdf.readthedocs.io)'s layout model labels each region of a page: body text, heading, table, page header, page footer, footnote, caption, picture. Body text, headings, and table rows are read; the rest is dropped by label, so running heads, page numbers, footnotes, and captions stay out of the narration. A paragraph a page break cuts in two is joined again.
 
-Chapters come from the PDF's outline (bookmarks). An outline entry points at a page. The chapter starts at the next heading on that page whose text the entry's title ends with (`Chapter 4. Fundamentals` matches `4 Fundamentals`), or else at the next heading. So a chapter that begins mid-page starts at its heading. A PDF without an outline is split at its headings.
+Chapters come from the PDF's outline (bookmarks). An outline entry points at a page. The chapter starts at the next heading on that page whose text the entry's title ends with (`Chapter 4. Fundamentals` matches `4 Fundamentals`, also when `4` and `Fundamentals` are separate headings), or else at the next heading. So a chapter that begins mid-page starts at its heading. A PDF without an outline is split at its headings.
 
 Scanned PDFs without a text layer are not read: there is no OCR.
 

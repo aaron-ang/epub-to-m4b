@@ -70,6 +70,12 @@ def test_body_size_text_box_opening_on_a_note_marker_is_kept() -> None:
     assert _box_paragraphs(box, body_size=11.0) == [Paragraph("continues the paragraph.", B)]
 
 
+def test_text_box_barely_smaller_than_the_body_is_kept() -> None:
+    spans = [_span("3", flags=1, size=6.0), _span("continues.", size=10.9)]
+    box = LayoutBox(0, 0, 1, 1, "text", textlines=[{"spans": spans, "bbox": [0, 0, 1, 1]}])
+    assert _box_paragraphs(box, body_size=11.0) == [Paragraph("continues.", B)]
+
+
 def test_list_item_opening_on_a_raised_bullet_is_kept() -> None:
     line = {"spans": [_span("•", flags=1), _span("First point.")], "bbox": [0, 0, 1, 1]}
     box = LayoutBox(0, 0, 1, 1, "list-item", textlines=[line])
@@ -141,6 +147,12 @@ def test_outline_entry_starts_at_a_number_heading_split_from_its_name() -> None:
     [doc], entries = _spine_and_toc(pages, [[1, "Chapter 4. Fundamentals", 1]])
     assert [e.href for e in entries] == ["pdf#p1h0"]
     assert doc.anchors == {"p1h0": 1}
+
+
+def test_heading_run_stops_at_body_text() -> None:
+    pages = [[Paragraph("3", H), Paragraph("x", B), Paragraph("Data", H)]]
+    [doc], _ = _spine_and_toc(pages, [[1, "3 Data", 1]])
+    assert doc.anchors == {"p1h1": 2}
 
 
 def test_sparse_outline_over_many_pages_still_sets_chapters() -> None:

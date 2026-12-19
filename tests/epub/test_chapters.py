@@ -121,6 +121,13 @@ def test_toc_path_resolves_to_the_closest_spine_path(spine: list[str], target: s
     assert chapters[1].source_ids == ("d1",)
 
 
+def test_toc_entry_for_an_excluded_doc_does_not_resolve_to_a_namesake() -> None:
+    cover = doc("c", ("Cover", H), href="cover/index.xhtml", types=frozenset({"cover"}))
+    one = doc("a", ("One", H), LONG, href="ch1/index.xhtml")
+    entries = toc(("Cover", "cover/index.xhtml"), ("Chapter 1", "ch1/index.xhtml"))
+    assert titles(build_chapters([cover, one], entries, TITLE)) == ["Chapter 1"]
+
+
 def test_file_name_shared_by_two_paths_resolves_neither() -> None:
     one = doc("a", ("One", H), LONG, ("Sec", H), LONG, href="p1/index.xhtml", anchors={"s": 2})
     two = doc("b", ("Two", H), LONG, ("Sec", H), LONG, href="p2/index.xhtml", anchors={"s": 2})

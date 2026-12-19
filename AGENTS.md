@@ -193,7 +193,3 @@ Every threshold or default lives as a named module constant next to a comment ex
 | `_SIDECAR_ENV` | `tts/breeze.py` | Env vars the Breeze server child gets when spawned (`TRITON_PTXAS_PATH`) |
 | `RunawayPolicy` defaults | `tts/guard.py` | Retry limit (base + per-char seconds), short limit (per-char floor above `min_chars`), first-pass token cap slack, reseed attempts |
 | `SidecarPolicy` defaults | `tts/sidecar.py` | Health/poll/startup/terminate timeouts, single-request and batch timeouts, busy status + total busy wait + retry spacing, idle keep-alive expiry |
-
-## Reference material
-
-`epub-to-m4b.md` in the repo root is untracked local reference. Never stage it.

@@ -95,6 +95,15 @@ def test_toc_fragment_resolved_by_file_name_still_splits() -> None:
     assert titles(chapters) == ["One", "Two"]
 
 
+def test_toc_relative_to_another_folder_resolves_shared_file_names() -> None:
+    one = doc("a", ("One", H), LONG, href="Text/p1/index.xhtml")
+    two = doc("b", ("Two", H), LONG, href="Text/p2/index.xhtml")
+    chapters = build_chapters(
+        [one, two], toc(("One", "p1/index.xhtml"), ("Two", "p2/index.xhtml")), TITLE
+    )
+    assert titles(chapters) == ["One", "Two"]
+
+
 def test_file_name_shared_by_two_paths_resolves_neither() -> None:
     one = doc("a", ("One", H), LONG, ("Sec", H), LONG, href="p1/index.xhtml", anchors={"s": 2})
     two = doc("b", ("Two", H), LONG, ("Sec", H), LONG, href="p2/index.xhtml", anchors={"s": 2})

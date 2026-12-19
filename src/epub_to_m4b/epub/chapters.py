@@ -240,36 +240,39 @@ def map_toc_to_spine(
 
 
 class _HrefLookup:
-    """Spine index by TOC href. Keys are tried most exact first: path with
-    fragment, path, file name with fragment, file name; so a fragment finds
-    the piece ``split_at_anchors`` cut there, and a TOC whose hrefs are
-    relative to another folder still finds its documents. A file name only
-    resolves when one path in the spine has it."""
+    """Spine index by TOC href. A TOC path names the spine path equal to it,
+    else the one spine path that ends in it or that it ends in, so a TOC whose
+    hrefs are relative to another folder still finds its documents
+    (``part1/index.xhtml`` for ``Text/part1/index.xhtml``). A path that
+    matches two spine paths names neither. Within the document, a fragment
+    finds the piece ``split_at_anchors`` cut there, else its first piece."""
 
     def __init__(self, docs: Sequence[SpineDoc]) -> None:
-        self._tables: tuple[dict[str, int], ...] = ({}, {}, {}, {})
-        paths_by_name: dict[str, set[str]] = {}
-        for d in docs:
-            path = _norm_href(d.href)
-            paths_by_name.setdefault(posixpath.basename(path), set()).add(path)
+        # Path, and path with fragment, -> first spine index.
+        self._index: dict[str, int] = {}
+        self._paths: list[str] = []
         for i, d in enumerate(docs):
-            keys = _href_keys(d.href)
-            # A file name shared by two paths (part1/index.xhtml,
-            # part2/index.xhtml) names neither, so only full paths resolve them.
-            unique = len(paths_by_name[keys[3]]) == 1
-            for table, key in zip(self._tables[: 4 if unique else 2], keys, strict=False):
-                table.setdefault(key, i)
+            path = _norm_href(d.href)
+            _, sep, fragment = d.href.partition("#")
+            if path not in self._index:
+                self._paths.append(path)
+            self._index.setdefault(path, i)
+            self._index.setdefault(path + sep + fragment, i)
 
     def find(self, href: str) -> int | None:
-        keys = _href_keys(href)
-        return next((t[k] for t, k in zip(self._tables, keys, strict=True) if k in t), None)
+        path = self._spine_path(_norm_href(href))
+        if path is None:
+            return None
 
+        _, sep, fragment = href.partition("#")
+        return self._index.get(path + sep + fragment, self._index[path])
 
-def _href_keys(href: str) -> tuple[str, str, str, str]:
-    path = _norm_href(href)
-    name = posixpath.basename(path)
-    _, sep, fragment = href.partition("#")
-    return path + sep + fragment, path, name + sep + fragment, name
+    def _spine_path(self, path: str) -> str | None:
+        if path in self._paths:
+            return path
+
+        matches = [p for p in self._paths if p.endswith(f"/{path}") or path.endswith(f"/{p}")]
+        return matches[0] if len(matches) == 1 else None
 
 
 def _norm_href(href: str) -> str:

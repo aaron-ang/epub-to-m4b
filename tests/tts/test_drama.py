@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import math
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 import httpx
 import numpy as np
@@ -12,10 +13,10 @@ import pytest
 import soundfile as sf
 
 from epub_to_m4b.book import AudioClip
-from epub_to_m4b.tts import guard
+from epub_to_m4b.tts import drama, guard
 from epub_to_m4b.tts.drama import DRAMA_SIDECAR_POLICY, DramaConfig, DramaEngine
 from epub_to_m4b.tts.http import TTSError
-from epub_to_m4b.tts.sidecar import SidecarPolicy
+from epub_to_m4b.tts.sidecar import SidecarHandle, SidecarPolicy
 
 _SAMPLE_RATE = 44100
 _FRAME_RATE = _SAMPLE_RATE / 2048
@@ -119,6 +120,46 @@ def test_synthesize_sends_one_cloned_request_per_text_in_order(tmp_path: Path) -
 
     assert [round(c.seconds, 2) for c in clips] == [0.5, 1.0, 1.5]
     assert {c.sample_rate for c in clips} == {_SAMPLE_RATE}
+
+
+def _spawned_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: list[str]
+) -> list[str]:
+    commands: list[list[str]] = []
+    real = drama.start_or_adopt
+
+    def spy(command: Sequence[str], *args: Any, **kwargs: Any) -> SidecarHandle:
+        commands.append(list(command))
+        return real(command, *args, **kwargs)
+
+    monkeypatch.setattr(drama, "start_or_adopt", spy)
+    policy = SidecarPolicy(startup_timeout=1234.5)
+    config = _config(tmp_path, command=command)
+    with DramaEngine(config, transport=_transport(), policy=policy):
+        pass
+
+    assert len(commands) == 1
+    return commands[0]
+
+
+def test_spawn_command_gets_init_timeouts_from_the_startup_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = ["vllm", "serve", _MODEL, "--omni"]
+
+    spawned = _spawned_command(tmp_path, monkeypatch, base)
+
+    timeouts = ["--init-timeout", "1235", "--stage-init-timeout", "1235"]
+    assert spawned == [*base, *timeouts]
+
+
+def test_init_timeouts_already_in_command_are_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = ["vllm", "serve", _MODEL, "--omni", "--init_timeout", "3600"]
+    base += ["--stage-init-timeout=3600"]
+
+    assert _spawned_command(tmp_path, monkeypatch, base) == base
 
 
 def test_request_body_carries_voice_seed_and_per_text_cap(tmp_path: Path) -> None:

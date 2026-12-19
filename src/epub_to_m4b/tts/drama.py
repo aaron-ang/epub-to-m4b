@@ -78,10 +78,29 @@ DRAMA_SIDECAR_POLICY = SidecarPolicy(
 )
 
 
+def _serve_command(command: Sequence[str], policy: SidecarPolicy) -> list[str]:
+    """``command`` plus the init timeouts it does not already set.
+
+    vLLM-Omni's own init timeouts, per stage and in total, end a cold start
+    before the weights finish loading, so the spawned server gets the same
+    startup timeout the sidecar waits for it. A timeout already in
+    ``command`` is kept.
+    """
+    seconds = str(math.ceil(policy.startup_timeout))
+    # vLLM's parser takes --flag_name as --flag-name and --flag=value too.
+    given = {arg.split("=", 1)[0].replace("_", "-") for arg in command}
+    served = list(command)
+    for flag in ("--init-timeout", "--stage-init-timeout"):
+        if flag not in given:
+            served += [flag, seconds]
+
+    return served
+
+
 @dataclass(frozen=True)
 class DramaConfig:
     # Starts the server, e.g. ["vllm", "serve", "fishaudio/drama-3", "--omni"];
-    # the sidecar appends --host/--port.
+    # the engine appends its init timeouts and the sidecar --host/--port.
     command: Sequence[str]
     # Audio the narrator voice is cloned from (WAV, FLAC or MP3, no longer
     # than the server accepts), and its exact transcript.
@@ -157,7 +176,7 @@ class DramaEngine(TTSEngine):
 
         log_path = self.config.cache_dir / f"drama-server-{self.config.port}.log"
         self._sidecar = start_or_adopt(
-            self.config.command,
+            _serve_command(self.config.command, self.policy),
             self.config.port,
             log_path=log_path,
             policy=self.policy,

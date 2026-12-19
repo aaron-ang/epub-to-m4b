@@ -70,13 +70,12 @@ e2audiobook = { path = ".", editable = true }
 pytest = ">=8"
 pytest-cov = ">=6"
 ruff = ">=0.12"
-mypy = ">=1.14"
-types-beautifulsoup4 = "*"
+ty = ">=1.5"
 
 [tool.pixi.feature.dev.tasks]
 lint = "ruff check && ruff format --check"
 format = "ruff format && ruff check --fix"
-typecheck = "mypy"
+typecheck = "ty check"
 test = "pytest"
 coverage = "pytest --cov --cov-report=term-missing"
 check = { depends-on = ["lint", "typecheck", "test"] }
@@ -91,8 +90,9 @@ src = [".", "tests"]
 extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "N", "RUF", "PL"]
-ignore = ["PLR0913", "PLR2004"]
+select = ["E", "F", "I", "UP", "B", "SIM", "N", "RUF", "PL", "ANN"]
+# ANN401: explicit Any is allowed where a value really is untyped.
+ignore = ["PLR0913", "PLR2004", "ANN401"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PLR"]
@@ -100,21 +100,13 @@ ignore = ["PLR0913", "PLR2004"]
 [tool.ruff.format]
 quote-style = "double"
 
-[tool.mypy]
-strict = true
-python_version = "3.14"
-packages = ["e2audiobook"]
+[tool.ty.environment]
+# Every pixi task and CI run uses this env; without it ty prefers a stray .venv.
+python = ".pixi/envs/default"
+python-version = "3.14"
 
-[[tool.mypy.overrides]]
-module = ["ebooklib.*", "soundfile", "nemo_text_processing.*", "pymupdf4llm.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-# mutagen (MP4/MP4Cover/save) and pymupdf (Document/close) ship py.typed but
-# leave those untyped; keep their types and allow the untyped calls only where
-# they happen.
-module = ["e2audiobook.audio.metadata", "e2audiobook.pdf.reader"]
-disallow_untyped_calls = false
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

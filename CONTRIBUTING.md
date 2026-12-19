@@ -12,7 +12,7 @@
 
 | Task | What it runs |
 |------|--------------|
-| `pixi run check` | `ruff check`, `ruff format --check`, `mypy --strict`, `pytest`; the CI workflow runs this |
+| `pixi run check` | `ruff check`, `ruff format --check`, `ty check`, `pytest`; the CI workflow runs this |
 | `pixi run coverage` | `pytest --cov --cov-report=term-missing`; fails under 90% |
 | `pixi run format` | `ruff format` + `ruff check --fix` |
 | `pixi run lint` / `typecheck` / `test` | One step of `check` |
@@ -23,7 +23,7 @@ Sidecar and paid-API tests are excluded by default (`-m 'not sidecar and not net
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `feat(scope): ...`, `fix(scope): ...`, `docs: ...`, `build: ...`, `ci: ...`.
 - Tests live in `tests/` and mirror the `e2audiobook/` layout.
-- `mypy --strict` must pass; no `# type: ignore` without a reason.
+- `ty check` must pass (warnings fail it too), and ruff's `ANN` rules require annotations on every def; no `# ty: ignore` without a reason.
 - `ruff` lint and format must pass with the config in `pyproject.toml`.
 - Comments explain mechanism, not history. Measured numbers belong in commit messages or test assertions, not in comments.
 - Config uses `.editorconfig`: UTF-8, LF, final newline, 4-space Python, 2-space YAML/TOML/Markdown.

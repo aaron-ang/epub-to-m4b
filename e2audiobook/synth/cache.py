@@ -73,7 +73,7 @@ def clip_path(cache_dir: Path, engine_fingerprint: str, key: str) -> Path:
 
 
 def atomic_replace(
-    final_path: Path, write_body: Callable[[Path], None], *, suffix: str = ".tmp"
+    final_path: Path, write_body: Callable[[Path], object], *, suffix: str = ".tmp"
 ) -> None:
     """Write via a temp file in the same directory, then ``os.replace`` into
     place - a crash mid-write can only ever leave the stale (or absent) final

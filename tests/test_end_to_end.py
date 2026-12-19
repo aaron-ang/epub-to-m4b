@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b.audio.ffmpeg import LOUDNESS_TARGET_LUFS, probe_chapters, run_command
-from epub_to_m4b.cli import main
-from epub_to_m4b.epub.reader import read_book
-from epub_to_m4b.synth import cache
-from epub_to_m4b.synth.orchestrator import book_to_sentences
+from e2audiobook.audio.ffmpeg import LOUDNESS_TARGET_LUFS, probe_chapters, run_command
+from e2audiobook.cli import main
+from e2audiobook.epub.reader import read_book
+from e2audiobook.synth import cache
+from e2audiobook.synth.orchestrator import book_to_sentences
 
 pytestmark = pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
@@ -167,12 +167,12 @@ def test_m4b_is_rebuilt_when_encode_settings_change(
     assert rerun_skipped()
 
     # No chapter flac changed; only the encode settings did.
-    monkeypatch.setattr("epub_to_m4b.audio.ffmpeg.AAC_BITRATE", "128k")
+    monkeypatch.setattr("e2audiobook.audio.ffmpeg.AAC_BITRATE", "128k")
     assert not rerun_skipped()
     assert cache.load_encode_digest(out_dir, book_sha) != first_digest
     assert rerun_skipped()
 
-    monkeypatch.setattr("epub_to_m4b.audio.ffmpeg.LOUDNESS_TARGET_LUFS", -18.0)
+    monkeypatch.setattr("e2audiobook.audio.ffmpeg.LOUDNESS_TARGET_LUFS", -18.0)
     assert not rerun_skipped()
     assert rerun_skipped()
 

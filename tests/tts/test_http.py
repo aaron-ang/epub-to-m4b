@@ -9,7 +9,7 @@ import httpx
 import numpy as np
 import pytest
 
-from epub_to_m4b.tts.http import (
+from e2audiobook.tts.http import (
     RetryPolicy,
     TTSError,
     pcm_response_to_clip,

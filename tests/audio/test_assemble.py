@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from epub_to_m4b.audio.assemble import assemble_chapter, silence, trim_edges
-from epub_to_m4b.book import AudioClip, Sentence
+from e2audiobook.audio.assemble import assemble_chapter, silence, trim_edges
+from e2audiobook.book import AudioClip, Sentence
 
 _RATE = 8000
 

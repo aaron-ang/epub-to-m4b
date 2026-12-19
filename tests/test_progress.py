@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from epub_to_m4b.progress import PercentSteps
+from e2audiobook.progress import PercentSteps
 
 
 def _due(total: float, values: list[float]) -> list[float]:

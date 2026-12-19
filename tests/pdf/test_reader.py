@@ -6,10 +6,10 @@ import pymupdf
 import pytest
 from pymupdf4llm.helpers.document_layout import LayoutBox
 
-from epub_to_m4b.book import Paragraph, ParagraphKind
-from epub_to_m4b.epub.chapters import build_chapters
-from epub_to_m4b.errors import EpubToM4bError
-from epub_to_m4b.pdf.reader import (
+from e2audiobook.book import Paragraph, ParagraphKind
+from e2audiobook.chapters import build_chapters
+from e2audiobook.errors import E2AudiobookError
+from e2audiobook.pdf.reader import (
     _box_paragraphs,
     _join_across_pages,
     _spine_and_toc,
@@ -178,7 +178,7 @@ def test_missing_file_raises_oserror(tmp_path: Path) -> None:
 def test_garbage_file_raises(tmp_path: Path) -> None:
     path = tmp_path / "bad.pdf"
     path.write_bytes(b"this is not a pdf")
-    with pytest.raises(EpubToM4bError, match="not a readable PDF"):
+    with pytest.raises(E2AudiobookError, match="not a readable PDF"):
         read_book(path)
 
 
@@ -188,7 +188,7 @@ def test_pdf_without_pages_raises(tmp_path: Path) -> None:
         b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
         b"2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
     )
-    with pytest.raises(EpubToM4bError, match="no pages"):
+    with pytest.raises(E2AudiobookError, match="no pages"):
         read_book(path)
 
 
@@ -197,7 +197,7 @@ def test_password_protected_pdf_raises(tmp_path: Path) -> None:
     doc.new_page().insert_text((72, 72), "secret")
     path = tmp_path / "locked.pdf"
     doc.save(path, encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="o", user_pw="u")
-    with pytest.raises(EpubToM4bError, match="password-protected"):
+    with pytest.raises(E2AudiobookError, match="password-protected"):
         read_book(path)
 
 
@@ -253,5 +253,5 @@ def test_pdf_without_text_raises(tmp_path: Path) -> None:
     doc.new_page()
     path = tmp_path / "blank.pdf"
     doc.save(path)
-    with pytest.raises(EpubToM4bError, match="no readable text"):
+    with pytest.raises(E2AudiobookError, match="no readable text"):
         read_book(path)

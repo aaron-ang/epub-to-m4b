@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from epub_to_m4b.book import Book, Chapter, Paragraph, ParagraphKind
-from epub_to_m4b.synth.orchestrator import (
+from e2audiobook.book import Book, Chapter, Paragraph, ParagraphKind
+from e2audiobook.synth.orchestrator import (
     GapPolicy,
     book_to_sentences,
     sentence_gap,

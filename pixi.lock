@@ -5375,7 +5375,7 @@ packages:
   size: 388749
   timestamp: 1795494333013
 - pypi: ./
-  name: epub-to-m4b
+  name: e2audiobook
   requires_dist:
   - ebooklib>=0.19
   - beautifulsoup4>=4.13

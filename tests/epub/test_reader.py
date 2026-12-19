@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b.book import ParagraphKind
-from epub_to_m4b.epub.reader import read_book, read_spine
-from epub_to_m4b.errors import EpubToM4bError
-from epub_to_m4b.synth.orchestrator import book_to_sentences
+from e2audiobook.book import ParagraphKind
+from e2audiobook.epub.reader import read_book, read_spine
+from e2audiobook.errors import E2AudiobookError
+from e2audiobook.synth.orchestrator import book_to_sentences
 from tests.conftest import CONTAINER_XML, COVER_BYTES
 from tests.helpers import xhtml
 
@@ -122,7 +122,7 @@ def test_toc_fragment_splits_document(tmp_path: Path) -> None:
 
 def test_book_without_text_raises(tmp_path: Path) -> None:
     path = _scanned_epub(tmp_path / "empty.epub", "")
-    with pytest.raises(EpubToM4bError, match="no readable text"):
+    with pytest.raises(E2AudiobookError, match="no readable text"):
         read_book(path)
 
 

@@ -1,11 +1,13 @@
-# epub-to-m4b
+# e2audiobook
 
 Turn an EPUB or PDF into an M4B audiobook with chapter markers, cover art, and a WebVTT transcript.
 
-[![CI](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/epub-to-m4b.svg)](https://pypi.org/project/epub-to-m4b/)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE)
-[![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://github.com/aaron-ang/epub-to-m4b/blob/main/pyproject.toml)
+Formerly `epub-to-m4b`. To upgrade, move `~/.config/epub-to-m4b` to `~/.config/e2audiobook` and `~/.cache/epub-to-m4b` to `~/.cache/e2audiobook`, and rename `E2M_*` environment variables to `E2A_*`. Every run warns while an old dir is still in place.
+
+[![CI](https://github.com/aaron-ang/e2audiobook/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-ang/e2audiobook/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/e2audiobook.svg)](https://pypi.org/project/e2audiobook/)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/aaron-ang/e2audiobook/blob/main/LICENSE)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://github.com/aaron-ang/e2audiobook/blob/main/pyproject.toml)
 
 ## Sample
 
@@ -15,18 +17,18 @@ https://github.com/user-attachments/assets/5154b4cd-e66a-4316-8ab6-6c798d55593c
 
 ## Quick start
 
-Requires [pixi](https://pixi.sh) and `ffmpeg` + `ffprobe` on `PATH`. pixi installs Python 3.14 and the rest. To install from PyPI instead, see the [FAQ](https://github.com/aaron-ang/epub-to-m4b/blob/main/README.md#faq).
+Requires [pixi](https://pixi.sh) and `ffmpeg` + `ffprobe` on `PATH`. pixi installs Python 3.14 and the rest. To install from PyPI instead, see the [FAQ](https://github.com/aaron-ang/e2audiobook/blob/main/README.md#faq).
 
 ```bash
-git clone https://github.com/aaron-ang/epub-to-m4b && cd epub-to-m4b && pixi install
-pixi run epub-to-m4b chapters book.epub
-pixi run epub-to-m4b convert book.epub --engine silence -o out/
+git clone https://github.com/aaron-ang/e2audiobook && cd e2audiobook && pixi install
+pixi run e2audiobook chapters book.epub
+pixi run e2audiobook convert book.epub --engine silence -o out/
 ```
 
 `silence` renders a silent `.m4b`. Speech needs an `[engine.<name>]` table in the config file:
 
 ```toml
-# ~/.config/epub-to-m4b/config.toml
+# ~/.config/e2audiobook/config.toml
 [engine.openai]
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini-tts"
@@ -35,7 +37,7 @@ voice = "alloy"
 
 ```bash
 export OPENAI_API_KEY=...
-pixi run epub-to-m4b convert book.epub --engine openai -o out/
+pixi run e2audiobook convert book.epub --engine openai -o out/
 ```
 
 ## Engines
@@ -61,7 +63,7 @@ pixi run epub-to-m4b convert book.epub --engine openai -o out/
 |---------------------|----------|-------------------------------------------------------------------------------------|
 | `--engine NAME`     | yes      | `breeze`, `deepgram`, `drama`, `elevenlabs`, `openai`, `silence`, `tone`            |
 | `-o, --out-dir DIR` | yes      | Output directory                                                                    |
-| `--config PATH`     | no       | TOML config file (default: `$E2M_CONFIG`, then `~/.config/epub-to-m4b/config.toml`) |
+| `--config PATH`     | no       | TOML config file (default: `$E2A_CONFIG`, then `~/.config/e2audiobook/config.toml`) |
 | `-y, --yes`         | no       | Convert without asking after the chapter preview                                    |
 
 `convert` first prints each book's chapters, as `chapters` does, and asks `Proceed with N book(s)? [Y/n]` when it runs in the foreground of a terminal. `-y` skips the question. Background jobs and redirected or piped runs are not asked and go ahead.
@@ -72,15 +74,18 @@ pixi run epub-to-m4b convert book.epub --engine openai -o out/
 
 ## Configuration
 
-Config file resolution, first match wins: `--config PATH`, then `E2M_CONFIG` (both must exist), then `~/.config/epub-to-m4b/config.toml` (optional). Only `[engine.<name>]` tables are read; unknown keys, missing required keys, and wrong TOML types are errors.
+Config file resolution, first match wins: `--config PATH`, then `E2A_CONFIG` (both must exist), then `~/.config/e2audiobook/config.toml` (optional). Only `[engine.<name>]` tables are read; unknown keys, missing required keys, and wrong TOML types are errors.
 
 | Env var              | Purpose                                              |
 |----------------------|------------------------------------------------------|
-| `E2M_CONFIG`         | Config file path                                     |
-| `E2M_CACHE_DIR`      | Cache root (default `~/.cache/epub-to-m4b`)          |
+| `E2A_CONFIG`         | Config file path                                     |
+| `E2A_CACHE_DIR`      | Cache root (default `~/.cache/e2audiobook`)          |
+| `E2A_NEMO_CACHE_DIR` | NeMo grammar cache (default `<cache_dir>/nemo`)      |
 | `OPENAI_API_KEY`     | API key for `openai` (name set by `api_key_env`)     |
 | `ELEVENLABS_API_KEY` | API key for `elevenlabs` (name set by `api_key_env`) |
 | `DEEPGRAM_API_KEY`   | API key for `deepgram` (name set by `api_key_env`)   |
+
+Any other `E2A_*` variable is an error, so a misspelt name fails instead of being ignored. Don't give an `api_key_env` that prefix.
 
 `[engine.openai]`
 
@@ -168,10 +173,10 @@ reference_text = "The exact words spoken in narrator.wav."
 Text normalization uses [NeMo text processing](https://github.com/NVIDIA/NeMo-text-processing), which needs `pynini` 2.1.6.post1. PyPI has no Python 3.14 wheel of it, and no Linux aarch64 or macOS wheel of any pynini version, so take `pynini` from conda-forge and the package from PyPI:
 
 ```bash
-pixi init e2m && cd e2m
+pixi init e2a && cd e2a
 pixi add python=3.14 pynini=2.1.6.post1 editdistance
-pixi add --pypi epub-to-m4b
-pixi run epub-to-m4b chapters book.epub
+pixi add --pypi e2audiobook
+pixi run e2audiobook chapters book.epub
 ```
 
 </details>
@@ -180,7 +185,7 @@ pixi run epub-to-m4b chapters book.epub
 <summary>What does <code>chapters</code> show?</summary>
 
 ```
-$ pixi run epub-to-m4b chapters outliers.epub
+$ pixi run e2audiobook chapters outliers.epub
 Outliers the story of success — Gladwell Malcolm (14 chapters)
   #  title                                               paras    chars  docs
   1  INTRODUCTION — The Roseto Mystery                      27    12584     3
@@ -220,7 +225,7 @@ Scanned PDFs without a text layer are not read: there is no OCR.
 - Sentence clips are cached as FLAC under `<cache_dir>/clips/<engine-fingerprint>/`, shared across books. Assembled chapters are cached under `<out_dir>/.work/<book-id>/chapters/`.
 - Changing engine, voice, model, or other audio settings stops old clips being reused. Old clips stay on disk.
 - Clips are keyed by the exact sentence text. A text pipeline change (`text/normalize.py`, `text/split.py`, a new `nemo-text-processing`) re-synthesizes only sentences whose text it changed.
-- NeMo compiles a language's grammars on first use into `<cache_dir>/nemo/<version>/<lang>/` (`E2M_NEMO_CACHE_DIR` replaces `<cache_dir>/nemo`).
+- NeMo compiles a language's grammars on first use into `<cache_dir>/nemo/<version>/<lang>/` (`E2A_NEMO_CACHE_DIR` replaces `<cache_dir>/nemo`).
 - A missing or damaged `.m4b`, or one encoded with different settings, is rebuilt; an up-to-date one is kept and only the `.vtt` is rewritten.
 
 </details>
@@ -259,8 +264,8 @@ A clip is one sentence, or several short ones packed together, so it always ends
 
 ## Contributing
 
-`pixi run check` runs ruff, mypy --strict and pytest. Workflow: [CONTRIBUTING.md](https://github.com/aaron-ang/epub-to-m4b/blob/main/CONTRIBUTING.md). Module layout and conventions: [AGENTS.md](https://github.com/aaron-ang/epub-to-m4b/blob/main/AGENTS.md).
+`pixi run check` runs ruff, mypy --strict and pytest. Workflow: [CONTRIBUTING.md](https://github.com/aaron-ang/e2audiobook/blob/main/CONTRIBUTING.md). Module layout and conventions: [AGENTS.md](https://github.com/aaron-ang/e2audiobook/blob/main/AGENTS.md).
 
 ## License
 
-[AGPL-3.0-or-later](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE), as required by [PyMuPDF](https://pymupdf.readthedocs.io), which reads PDFs.
+[AGPL-3.0-or-later](https://github.com/aaron-ang/e2audiobook/blob/main/LICENSE), as required by [PyMuPDF](https://pymupdf.readthedocs.io), which reads PDFs.

@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from epub_to_m4b.config import AppConfig, ConfigError
-from epub_to_m4b.tts.deepgram import DeepgramConfig, DeepgramEngine
-from epub_to_m4b.tts.elevenlabs import ElevenLabsConfig, ElevenLabsEngine
-from epub_to_m4b.tts.fake import SilenceEngine, ToneEngine
-from epub_to_m4b.tts.openai_compat import OpenAIConfig, OpenAIEngine
-from epub_to_m4b.tts.registry import available_engines, create_engine
+from e2audiobook.config import AppConfig, ConfigError
+from e2audiobook.tts.deepgram import DeepgramConfig, DeepgramEngine
+from e2audiobook.tts.elevenlabs import ElevenLabsConfig, ElevenLabsEngine
+from e2audiobook.tts.fake import SilenceEngine, ToneEngine
+from e2audiobook.tts.openai_compat import OpenAIConfig, OpenAIEngine
+from e2audiobook.tts.registry import available_engines, create_engine
 
 _NO_CONFIG = AppConfig()
 

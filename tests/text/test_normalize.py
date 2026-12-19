@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b.text.normalize import (
+from e2audiobook.text.normalize import (
     nemo_cache_dir,
     nemo_normalizer,
     normalize,
@@ -121,21 +121,21 @@ def test_normalize_rejects_unknown_language() -> None:
 def test_nemo_grammars_live_under_the_cache_dir(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.delenv("E2M_NEMO_CACHE_DIR")
-    monkeypatch.setenv("E2M_CACHE_DIR", str(tmp_path))
+    monkeypatch.delenv("E2A_NEMO_CACHE_DIR")
+    monkeypatch.setenv("E2A_CACHE_DIR", str(tmp_path))
     assert nemo_cache_dir("en").parent.parent == tmp_path / "nemo"
     assert nemo_cache_dir("en").name == "en"
 
 
 def test_nemo_cache_dir_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("E2M_NEMO_CACHE_DIR", str(tmp_path / "grammars"))
+    monkeypatch.setenv("E2A_NEMO_CACHE_DIR", str(tmp_path / "grammars"))
     assert nemo_cache_dir("de").parent.parent == tmp_path / "grammars"
     assert nemo_cache_dir("de").name == "de"
 
 
 def test_normalize_all_keeps_order_across_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     # Three workers over five texts: chunks of two, two and one.
-    monkeypatch.setattr("epub_to_m4b.text.normalize.os.process_cpu_count", lambda: 3)
+    monkeypatch.setattr("e2audiobook.text.normalize.os.process_cpu_count", lambda: 3)
     texts = [f"Room {n} has {n + 1} chairs." for n in range(5)]
     assert normalize_all(texts) == [normalize(text) for text in texts]
 

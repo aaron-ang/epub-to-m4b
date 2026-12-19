@@ -12,8 +12,8 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from epub_to_m4b.book import AudioClip
-from epub_to_m4b.synth import cache
+from e2audiobook.book import AudioClip
+from e2audiobook.synth import cache
 
 _RATE = 8000
 _FP = "engine-fp"

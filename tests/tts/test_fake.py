@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from epub_to_m4b.tts.fake import SilenceEngine, ToneEngine
+from e2audiobook.tts.fake import SilenceEngine, ToneEngine
 
 _SHORT = "hi."
 _LONG = "This is a considerably longer sentence than the very short one above it."

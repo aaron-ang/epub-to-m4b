@@ -13,11 +13,11 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from epub_to_m4b.book import AudioClip
-from epub_to_m4b.tts import drama, guard
-from epub_to_m4b.tts.drama import DRAMA_SIDECAR_POLICY, DramaConfig, DramaEngine
-from epub_to_m4b.tts.http import TTSError
-from epub_to_m4b.tts.sidecar import SidecarHandle, SidecarPolicy
+from e2audiobook.book import AudioClip
+from e2audiobook.tts import drama, guard
+from e2audiobook.tts.drama import DRAMA_SIDECAR_POLICY, DramaConfig, DramaEngine
+from e2audiobook.tts.http import TTSError
+from e2audiobook.tts.sidecar import SidecarHandle, SidecarPolicy
 
 _SAMPLE_RATE = 44100
 _FRAME_RATE = _SAMPLE_RATE / 2048
@@ -204,7 +204,7 @@ def test_reference_voice_is_uploaded_once_with_its_transcript(tmp_path: Path) ->
     assert (tmp_path / "voice.wav").read_bytes() in uploads[0]
     assert b"Reference words." in uploads[0]
     assert b'filename="voice.wav"' in uploads[0]
-    assert voices[0].startswith("e2m-")
+    assert voices[0].startswith("e2a-")
 
 
 def test_changed_transcript_uploads_a_new_voice(tmp_path: Path) -> None:

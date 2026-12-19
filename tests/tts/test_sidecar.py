@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from epub_to_m4b.tts import sidecar
+from e2audiobook.tts import sidecar
 
 
 def _ok() -> httpx.Response:

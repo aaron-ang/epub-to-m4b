@@ -6,8 +6,8 @@ from collections.abc import Sequence
 import numpy as np
 import pytest
 
-from epub_to_m4b.book import AudioClip
-from epub_to_m4b.tts import guard
+from e2audiobook.book import AudioClip
+from e2audiobook.tts import guard
 
 _SAMPLE_RATE = 24000
 

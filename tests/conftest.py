@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from epub_to_m4b.text.normalize import nemo_normalizer
+from e2audiobook import config
+from e2audiobook.text.normalize import nemo_normalizer
 from tests.helpers import xhtml
 
 CONTAINER_XML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -89,17 +90,24 @@ def tiny_epub(tmp_path: Path) -> Path:
 
 @pytest.fixture(autouse=True)
 def _isolated_cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # No test may read or write the real ~/.cache/epub-to-m4b.
-    monkeypatch.setenv("E2M_CACHE_DIR", str(tmp_path / "e2m-cache"))
+    # No test may read or write the real ~/.cache/e2audiobook.
+    monkeypatch.setenv("E2A_CACHE_DIR", str(tmp_path / "e2a-cache"))
 
 
 @pytest.fixture(autouse=True)
 def _isolated_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # No test may read the real ~/.config/epub-to-m4b/config.toml; an empty
+    # No test may read the real ~/.config/e2audiobook/config.toml; an empty
     # file behaves like "no config" and is inherited by spawned CLI runs.
-    empty = tmp_path / "e2m-empty-config.toml"
+    empty = tmp_path / "e2a-empty-config.toml"
     empty.write_text("", encoding="utf-8")
-    monkeypatch.setenv("E2M_CONFIG", str(empty))
+    monkeypatch.setenv("E2A_CONFIG", str(empty))
+
+
+@pytest.fixture(autouse=True)
+def _no_legacy_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The real pre-rename dirs must not leak warnings into tests.
+    monkeypatch.setattr(config, "_LEGACY_CONFIG_DIR", tmp_path / "legacy-config")
+    monkeypatch.setattr(config, "_LEGACY_CACHE_DIR", tmp_path / "legacy-cache")
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -109,6 +117,6 @@ def _nemo_normalizer(pytestconfig: pytest.Config) -> Iterator[None]:
     assert pytestconfig.cache is not None
     grammars = pytestconfig.cache.mkdir("nemo-grammars")
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("E2M_NEMO_CACHE_DIR", str(grammars))
+        mp.setenv("E2A_NEMO_CACHE_DIR", str(grammars))
         nemo_normalizer("en")
         yield

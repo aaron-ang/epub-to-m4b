@@ -22,7 +22,7 @@ Sidecar and paid-API tests are excluded by default (`-m 'not sidecar and not net
 ## Conventions
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `feat(scope): ...`, `fix(scope): ...`, `docs: ...`, `build: ...`, `ci: ...`.
-- Tests live in `tests/` and mirror the `src/epub_to_m4b/` layout.
+- Tests live in `tests/` and mirror the `e2audiobook/` layout.
 - `mypy --strict` must pass; no `# type: ignore` without a reason.
 - `ruff` lint and format must pass with the config in `pyproject.toml`.
 - Comments explain mechanism, not history. Measured numbers belong in commit messages or test assertions, not in comments.

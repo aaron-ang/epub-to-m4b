@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from epub_to_m4b.book import Paragraph, ParagraphKind
-from epub_to_m4b.text.normalize import normalize
-from epub_to_m4b.text.split import _sentences, ends_sentence, split_paragraph
+from e2audiobook.book import Paragraph, ParagraphKind
+from e2audiobook.text.normalize import normalize
+from e2audiobook.text.split import _sentences, ends_sentence, split_paragraph
 
 
 def _para(text: str) -> Paragraph:

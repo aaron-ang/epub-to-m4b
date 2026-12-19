@@ -12,10 +12,10 @@ import httpx
 import numpy as np
 import pytest
 
-from epub_to_m4b.tts.base import TTSEngine
-from epub_to_m4b.tts.deepgram import DeepgramConfig, DeepgramEngine
-from epub_to_m4b.tts.elevenlabs import ElevenLabsConfig, ElevenLabsEngine
-from epub_to_m4b.tts.openai_compat import OpenAIConfig, OpenAIEngine
+from e2audiobook.tts.base import TTSEngine
+from e2audiobook.tts.deepgram import DeepgramConfig, DeepgramEngine
+from e2audiobook.tts.elevenlabs import ElevenLabsConfig, ElevenLabsEngine
+from e2audiobook.tts.openai_compat import OpenAIConfig, OpenAIEngine
 
 _KEY = "sk-test-key"
 

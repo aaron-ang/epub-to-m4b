@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from epub_to_m4b.audio.vtt import write_vtt
+from e2audiobook.audio.vtt import write_vtt
 
 
 def test_write_vtt_basic_cues(tmp_path: Path) -> None:

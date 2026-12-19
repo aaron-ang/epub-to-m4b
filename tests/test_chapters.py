@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import pytest
 
@@ -371,10 +371,14 @@ def test_repeated_closing_text_is_stripped_everywhere() -> None:
     docs = [doc(f"d{i}", f"Text of page {i}. {MARK}") for i in range(PAGES)]
     docs.append(doc("fig", f"Figure 1. {MARK} Axis label"))  # mid-paragraph next to a figure
     docs.append(doc("blank", MARK))  # a watermark-only page loses its paragraph
+    docs.append(doc("wrapped", f"({MARK}.)"))  # also when punctuation wraps it
+    docs.append(doc("rule", "* * *"))  # punctuation it never touched stays
     assert body_texts(strip_repeated_edges(docs)) == [
         *[[f"Text of page {i}."] for i in range(PAGES)],
         ["Figure 1. Axis label"],
         [],
+        [],
+        ["* * *"],
     ]
 
 
@@ -457,6 +461,24 @@ def test_both_watermark_versions_are_stripped(every: int) -> None:
     ]
     out = body_texts(strip_repeated_edges(docs))
     assert out[:2] == [["Prose 0."], ["Prose 1."]]
+
+
+@pytest.mark.parametrize("variant", [lambda i: "devoted", lambda i: f"rare{i}"])
+def test_versions_of_a_standalone_sign_off_are_kept(variant: Callable[[int], str]) -> None:
+    tail = "uncle, the Senior Tempter SCREWTAPE"
+    docs = [
+        doc(f"d{i}", f"Letter {i}.", f"Your {'affectionate' if i % 3 else variant(i)} {tail}")
+        for i in range(4 * PAGES)
+    ]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_watermark_wrapped_in_punctuation_is_stripped() -> None:
+    docs = [doc(f"d{i}", f"Text of page {i}. {MARK}") for i in range(PAGES)]
+    docs.append(doc("fig", f"Figure 1 ({MARK}) axis; {MARK}s, {MARK}'s, pre-{MARK}, l'{MARK} stay"))
+    assert body_texts(strip_repeated_edges(docs))[-1] == [
+        f"Figure 1 () axis; {MARK}s, {MARK}'s, pre-{MARK}, l'{MARK} stay"
+    ]
 
 
 def test_book_with_a_toc_entry_per_doc_is_left_alone() -> None:

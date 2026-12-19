@@ -121,6 +121,12 @@ _TRUNCATED_LABEL_RE = re.compile(r"\.\.\.$")
 MIN_HEADING_KEY_CHARS = 3
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s")
 _NON_WORD_RE = re.compile(r"[^\w\s]")
+# A repeated edge is stripped as whole tokens: after whitespace or an opening
+# bracket or double/curly quote (not an apostrophe: "l'mark"), and before
+# whitespace or closing punctuation that ends the token, so "(mark)" matches
+# but "mark's", "pre-mark" and "mark.au" don't.
+_EDGE_START = r"(?<![^\s(\[\"\u201c\u2018])"
+_EDGE_END = r"(?=$|\s|[)\]\"'\u201d\u2019,;:.!?]+(?:\s|$))"
 
 
 @dataclass(frozen=True, slots=True)
@@ -390,7 +396,7 @@ def strip_repeated_edges(
     for at_end in (False, True):
         # Longest first, so a shorter version doesn't split a longer one.
         for edge in _repeated_edges(out, min_docs, at_end=at_end):
-            pattern = re.compile(rf"(?<!\S){re.escape(edge)}(?!\S)")
+            pattern = re.compile(_EDGE_START + re.escape(edge) + _EDGE_END)
             out = [_strip_text(d, pattern) for d in out]
     return out
 
@@ -435,34 +441,36 @@ def _repeated_edges(docs: Sequence[SpineDoc], min_docs: float, *, at_end: bool) 
         # whole paragraph doesn't vote: a repeated paragraph (a letter's
         # sign-off) looks the same as a watermark on a line of its own.
         neighbours = Counter(words[-n - 1] for words in holders if len(words) > n)
-        if not neighbours:
-            return []
-
-        word, count = neighbours.most_common(1)[0]
-        if count * 2 >= neighbours.total() and count >= REPEATED_EDGE_MIN_DOCS:
-            # Most copies share the next word: the run is longer than counted.
-            run = [word, *run]
-            continue
+        if neighbours:
+            word, count = neighbours.most_common(1)[0]
+            if count * 2 >= neighbours.total() and count >= REPEATED_EDGE_MIN_DOCS:
+                # Most copies share the next word: the run is longer than counted.
+                run = [word, *run]
+                continue
         # A watermark pasted onto prose sits next to different words. With
         # two versions of one (too few share the next word), strip the part
-        # every copy has.
+        # every copy has. A run that grew into whole paragraphs is a repeated
+        # paragraph (a sign-off and its variants), so nothing is stripped.
         if neighbours.total() < REPEATED_EDGE_MIN_DOCS:
             return []
 
-        runs = [run, base] if run != base else [run]
+        runs = [run, base] if run is not base else [run]
         return [" ".join(r if at_end else r[::-1]) for r in runs]
 
 
 def _strip_text(doc: SpineDoc, pattern: re.Pattern[str]) -> SpineDoc:
     paras: list[Paragraph] = []
     for p in doc.paragraphs:
-        text = (
-            " ".join(pattern.sub(" ", p.text).split())
-            if p.kind is not ParagraphKind.HEADING
-            else p.text
-        )
-        if text:
-            paras.append(Paragraph(text, p.kind) if text != p.text else p)
+        if p.kind is ParagraphKind.HEADING:
+            paras.append(p)
+            continue
+        text = " ".join(pattern.sub("", p.text).split())
+        if text == p.text:
+            paras.append(p)
+        # A paragraph left with only the punctuation that wrapped the copy
+        # has nothing to say.
+        elif any(c.isalnum() for c in text):
+            paras.append(Paragraph(text, p.kind))
     if paras == doc.paragraphs:
         return doc
 

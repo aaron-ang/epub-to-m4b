@@ -164,8 +164,11 @@ def build_chapters(
 ) -> list[Chapter]:
     entries = [e for e in toc if e.depth <= toc_depth]
     kept = [d for d in spine if not is_excluded_doc(d)]
-    docs = remove_running_headers(split_at_anchors(kept, entries), book_title)
-    starts = map_toc_to_spine(entries, docs)
+    # Excluded docs still claim their hrefs, so a TOC entry for the cover
+    # cannot resolve to another doc that merely shares its file name.
+    dropped = [_norm_href(d.href) for d in spine if is_excluded_doc(d)]
+    docs = remove_running_headers(split_at_anchors(kept, entries, dropped), book_title)
+    starts = map_toc_to_spine(entries, docs, dropped)
     text_docs = [i for i, d in enumerate(docs) if d.body_chars > 0]
     covered = {i for i, _ in starts if i in text_docs}
     drafts = (
@@ -187,14 +190,16 @@ def is_excluded_doc(doc: SpineDoc) -> bool:
     return bool(doc.epub_types & EXCLUDED_TYPES) and not (doc.epub_types & KEPT_TYPES)
 
 
-def split_at_anchors(docs: Sequence[SpineDoc], entries: Sequence[TocEntry]) -> list[SpineDoc]:
+def split_at_anchors(
+    docs: Sequence[SpineDoc], entries: Sequence[TocEntry], dropped: Sequence[str] = ()
+) -> list[SpineDoc]:
     """Cut each doc where a TOC entry's fragment lands mid-document, so that
     entry's chapter starts at its anchor instead of the top of the file. A
     piece's id and href keep the fragment, so ``map_toc_to_spine`` resolves
     the entry to that piece. Unknown fragments, and fragments on the first
     paragraph or past the last, leave the doc whole. Hrefs resolve as in
     ``map_toc_to_spine``: by path, else by file name."""
-    lookup = _HrefLookup(docs)
+    lookup = _HrefLookup(docs, dropped)
     cuts: dict[str, list[str]] = {}
     for entry in entries:
         path, _, fragment = entry.href.partition("#")
@@ -219,13 +224,13 @@ def split_at_anchors(docs: Sequence[SpineDoc], entries: Sequence[TocEntry]) -> l
 
 
 def map_toc_to_spine(
-    entries: Sequence[TocEntry], docs: Sequence[SpineDoc]
+    entries: Sequence[TocEntry], docs: Sequence[SpineDoc], dropped: Sequence[str] = ()
 ) -> list[tuple[int, TocEntry]]:
     """Resolve each entry to a spine index; drops unresolvable, duplicate, or backwards targets.
 
     A fragment resolves to the piece ``split_at_anchors`` cut there, otherwise
     to its document's first piece."""
-    lookup = _HrefLookup(docs)
+    lookup = _HrefLookup(docs, dropped)
     out: list[tuple[int, TocEntry]] = []
     seen: set[int] = set()
     last = -1
@@ -244,10 +249,12 @@ class _HrefLookup:
     else the one spine path sharing the most trailing segments with it, at
     least the file name, so a TOC whose hrefs are relative to another folder
     still finds its documents (``part1/index.xhtml`` for
-    ``Text/part1/index.xhtml``). A tie names neither. Within the document, a fragment
+    ``Text/part1/index.xhtml``). A tie names neither, and so does a best match
+    in ``dropped``: paths of spine docs left out of ``docs``. Within the document, a fragment
     finds the piece ``split_at_anchors`` cut there, else its first piece."""
 
-    def __init__(self, docs: Sequence[SpineDoc]) -> None:
+    def __init__(self, docs: Sequence[SpineDoc], dropped: Sequence[str] = ()) -> None:
+        self._dropped = frozenset(dropped)
         # Path, and path with fragment, -> first spine index.
         self._index: dict[str, int] = {}
         self._paths: list[str] = []
@@ -271,10 +278,16 @@ class _HrefLookup:
         if path in self._index:
             return path
 
-        shared = {p: _shared_tail(p, path) for p in self._paths}
+        if path in self._dropped:
+            return None
+
+        shared = {p: _shared_tail(p, path) for p in (*self._paths, *self._dropped)}
         best = max(shared.values(), default=0)
         matches = [p for p, n in shared.items() if n == best]
-        return matches[0] if best and len(matches) == 1 else None
+        if not best or len(matches) != 1 or matches[0] in self._dropped:
+            return None
+
+        return matches[0]
 
 
 def _shared_tail(a: str, b: str) -> int:

@@ -1,12 +1,12 @@
 [project]
 name = "epub-to-m4b"
 version = "0.5.0"
-description = "Turn an EPUB into an M4B audiobook with a WebVTT transcript, using pluggable TTS engines."
+description = "Turn an EPUB or PDF into an M4B audiobook with a WebVTT transcript, using pluggable TTS engines."
 readme = "README.md"
 requires-python = ">=3.14"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
-keywords = ["epub", "audiobook", "m4b", "tts", "text-to-speech", "webvtt"]
+keywords = ["epub", "pdf", "audiobook", "m4b", "tts", "text-to-speech", "webvtt"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -26,6 +26,8 @@ dependencies = [
     "soundfile>=0.13",
     "httpx>=0.28",
     "mutagen>=1.47",
+    "pymupdf>=2.3,<2.4",
+    "pymupdf4llm>=2.3,<2.4",
 ]
 
 [project.urls]
@@ -46,7 +48,11 @@ packages = ["src/epub_to_m4b"]
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
-platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
+platforms = [
+    "linux-64",
+    "linux-aarch64",
+    { name = "osx-arm64-macos-14", platform = "osx-arm64", macos = "14.0" },
+]
 
 # Compiled dependencies of nemo-text-processing that PyPI has no Python 3.14
 # wheels for come from conda-forge, which builds them for every platform
@@ -101,13 +107,14 @@ packages = ["epub_to_m4b"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["ebooklib.*", "soundfile", "nemo_text_processing.*"]
+module = ["ebooklib.*", "soundfile", "nemo_text_processing.*", "pymupdf4llm.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# mutagen ships py.typed but leaves MP4/MP4Cover/save untyped; keep its
-# types and allow the untyped calls only where they happen.
-module = ["epub_to_m4b.audio.metadata"]
+# mutagen (MP4/MP4Cover/save) and pymupdf (Document/close) ship py.typed but
+# leave those untyped; keep their types and allow the untyped calls only where
+# they happen.
+module = ["epub_to_m4b.audio.metadata", "epub_to_m4b.pdf.reader"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]

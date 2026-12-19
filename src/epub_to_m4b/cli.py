@@ -30,9 +30,9 @@ from epub_to_m4b.audio.vtt import write_vtt
 from epub_to_m4b.book import Book, Paragraph, ParagraphKind
 from epub_to_m4b.config import load_config, resolve_cache_dir
 from epub_to_m4b.epub.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
-from epub_to_m4b.epub.reader import read_book
 from epub_to_m4b.errors import EpubToM4bError
 from epub_to_m4b.progress import PercentSteps
+from epub_to_m4b.read import read_book
 from epub_to_m4b.synth.cache import (
     atomic_replace,
     clear_encode_digest,
@@ -50,7 +50,8 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="epub-to-m4b", description="Turn an EPUB into an M4B audiobook with a VTT transcript."
+        prog="epub-to-m4b",
+        description="Turn an EPUB or PDF into an M4B audiobook with a VTT transcript.",
     )
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", title="commands")
@@ -116,9 +117,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _add_book_args(parser: argparse.ArgumentParser, *, many: bool = False) -> None:
     if many:
-        parser.add_argument("epub", type=Path, nargs="+", help="paths to one or more .epub files")
+        parser.add_argument(
+            "book", type=Path, nargs="+", help="paths to one or more .epub or .pdf files"
+        )
     else:
-        parser.add_argument("epub", type=Path, help="path to the .epub file")
+        parser.add_argument("book", type=Path, help="path to the .epub or .pdf file")
     parser.add_argument(
         "--toc-depth",
         type=int,
@@ -176,10 +179,10 @@ def _read_book(path: Path, args: argparse.Namespace) -> Book | None:
 def _with_book(
     command: Callable[[Book, argparse.Namespace], int],
 ) -> Callable[[argparse.Namespace], int]:
-    """Adapt a single-book command to ``main``: read ``args.epub`` first."""
+    """Adapt a single-book command to ``main``: read ``args.book`` first."""
 
     def run(args: argparse.Namespace) -> int:
-        book = _read_book(args.epub, args)
+        book = _read_book(args.book, args)
         return 1 if book is None else command(book, args)
 
     return run
@@ -249,12 +252,12 @@ def _log(message: str) -> None:
 
 
 def _cmd_convert(args: argparse.Namespace) -> int:
-    """Convert every book in ``args.epub`` with one engine, so a sidecar
+    """Convert every book in ``args.book`` with one engine, so a sidecar
     server starts once for the batch. A book that cannot be read or fails to
     convert is reported and skipped; the exit code is 1 if any book failed.
     Books are read before the engine starts, so a batch with nothing to
     convert never starts a server."""
-    paths: list[Path] = args.epub
+    paths: list[Path] = args.book
     out_dir: Path = args.out_dir
     failed: list[Path] = []
     # Slug -> the book that claimed it, so two books with the same title

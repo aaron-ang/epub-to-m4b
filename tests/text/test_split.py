@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from epub_to_m4b.book import Paragraph, ParagraphKind
 from epub_to_m4b.text.normalize import normalize
-from epub_to_m4b.text.split import _sentences, split_paragraph
+from epub_to_m4b.text.split import _sentences, ends_sentence, split_paragraph
 
 
 def _para(text: str) -> Paragraph:
@@ -201,3 +203,18 @@ def test_every_clip_ends_a_sentence_when_none_exceeds_max_chars() -> None:
     pieces = split_paragraph(_para(text), max_chars=600)
     assert all(p.endswith(".") for p in pieces)
     assert " ".join(pieces) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "ends"),
+    [
+        ("It ended.", True),
+        ('He said "no."', True),
+        ("Why? ", True),
+        ("and then", False),
+        ("the high-pressure", False),
+        ("J. K.", False),
+    ],
+)
+def test_ends_sentence(text: str, ends: bool) -> None:
+    assert ends_sentence(text) is ends

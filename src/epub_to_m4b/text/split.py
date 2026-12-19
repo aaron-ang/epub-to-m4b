@@ -41,6 +41,12 @@ DEFAULT_FILL_CHARS = 125
 _SENTENCE_END = re.compile(rf"(?:[!?;:]|(?<!\b[A-Z])\.)[{re.escape(CLOSERS)}]*(?=\s|$)")
 
 
+def ends_sentence(text: str) -> bool:
+    """Whether ``text`` ends where a sentence does, by ``_SENTENCE_END``."""
+    stripped = text.rstrip()
+    return any(m.end() == len(stripped) for m in _SENTENCE_END.finditer(stripped))
+
+
 def _sentences(text: str) -> list[str]:
     ends = [m.end() for m in _SENTENCE_END.finditer(text)]
     return [s for a, b in pairwise([0, *ends, len(text)]) if (s := text[a:b].strip())]

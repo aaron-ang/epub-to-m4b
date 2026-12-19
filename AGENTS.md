@@ -12,6 +12,8 @@ epub/reader ─> epub/chapters ─> text/normalize + split ─> synth/orchestrat
                                                        (AudioClip)           ◄─► <out_dir>/.work/<book>/chapters/<idx>.{flac,json}  (assembled chapters, per book)
 ```
 
+`read.py` picks `epub/reader` or `pdf/reader` by file extension. Both turn the book into `SpineDoc`s plus `TocEntry`s and hand them to `epub/chapters`.
+
 ## Layout
 
 | Path                 | Responsibility                                                 |
@@ -21,7 +23,9 @@ epub/reader ─> epub/chapters ─> text/normalize + split ─> synth/orchestrat
 | `book.py`            | `Book`, `Chapter`, `Paragraph`, `Sentence`, `AudioClip`        |
 | `errors.py`          | `EpubToM4bError`: base for user-facing errors; CLI exit 1      |
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |
+| `read.py`            | Extension -> reader (`BookReader` protocol); unknown extension is an `EpubToM4bError` |
 | `epub/`              | ebooklib + BeautifulSoup -> `Book`; TOC/heading chaptering; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
+| `pdf/`               | PyMuPDF layout model -> `Book`: regions kept or dropped by layout class; the whole PDF is one `SpineDoc`, cut at outline entries (each claims its page's next heading) |
 | `text/`              | `normalize.py`: NeMo (per language, output used as is); `split.py`: sentence split |
 | `tts/`               | `TTSEngine` ABC, registry, engines, HTTP retry, sidecar, guard |
 | `synth/`             | Clip cache, batching, orchestrator                             |
@@ -167,6 +171,8 @@ Every threshold or default lives as a named module constant next to a comment ex
 | `MAX_TITLE_BYTES` | `epub/chapters.py` | Longest heading text accepted as a chapter title |
 | `RUNNING_HEADER_MIN_DOCS` | `epub/chapters.py` | Docs a repeated first line must appear in to count as a running header |
 | `MIN_HEADING_KEY_CHARS` | `epub/chapters.py` | Shortest normalised heading key that can match a TOC label |
+| `_HEADING_CLASSES`, `_BODY_CLASSES`, `_TABLE_CLASS` | `pdf/reader.py` | Layout classes read aloud; every other class is dropped |
+| `COVER_DPI` | `pdf/reader.py` | Resolution page 1 is rendered at for the cover |
 | `AAC_BITRATE` | `audio/ffmpeg.py` | AAC bitrate for the `.m4b` |
 | `LOUDNESS_TARGET_LUFS` | `audio/ffmpeg.py` | Integrated loudness `loudnorm` normalizes the `.m4b` to |
 | `_MIN_CHAPTER_SECONDS` | `audio/assemble.py` | Floor on assembled chapter length |

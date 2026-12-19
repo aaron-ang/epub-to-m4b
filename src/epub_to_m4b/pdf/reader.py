@@ -39,9 +39,9 @@ _TEXT_CLASS = "text"
 _BODY_CLASSES = frozenset({_TEXT_CLASS, "list-item"})
 _TABLE_CLASS = "table"
 # Largest size, as a fraction of the main text size, a mislabelled footnote
-# is set in. Footnotes are set clearly smaller; a region only slightly smaller
-# than the main text is body text.
-_FOOTNOTE_MAX_SIZE_RATIO = 0.95
+# is set in. Set just under the main size, so only span-size rounding noise
+# counts as main text and any deliberately smaller setting is a footnote.
+_FOOTNOTE_MAX_SIZE_RATIO = 0.98
 # PyMuPDF span flag for superscript text: note markers, never read aloud.
 _SUPERSCRIPT_FLAG = 1
 # Id and href of the single spine doc the PDF becomes.

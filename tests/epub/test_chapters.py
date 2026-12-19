@@ -87,6 +87,12 @@ def test_map_drops_unresolved_and_backwards() -> None:
 # --- split_at_anchors ------------------------------------------------------
 
 
+def test_toc_fragment_resolved_by_file_name_still_splits() -> None:
+    c = doc("c", ("One", H), LONG, ("Two", H), LONG, href="Text/c.xhtml", anchors={"two": 2})
+    chapters = build_chapters([c], toc(("One", "c.xhtml"), ("Two", "c.xhtml#two")), TITLE)
+    assert titles(chapters) == ["One", "Two"]
+
+
 def test_toc_fragment_starts_chapter_mid_document() -> None:
     c = doc("c", ("One", H), LONG, ("Two", H), LONG, anchors={"two": 2})
     chapters = build_chapters([c], toc(("One", "c.xhtml"), ("Two", "c.xhtml#two")), TITLE)

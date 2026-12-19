@@ -1,5 +1,7 @@
 # epub-to-m4b
 
+> **epub-to-m4b is now [e2audiobook](https://github.com/aaron-ang/e2audiobook).** This is the last `epub-to-m4b` release. Later releases ship on PyPI as [`e2audiobook`](https://pypi.org/project/e2audiobook/).
+
 Turn an EPUB or PDF into an M4B audiobook with chapter markers, cover art, and a WebVTT transcript.
 
 [![CI](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml)

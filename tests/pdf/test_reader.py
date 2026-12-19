@@ -70,6 +70,12 @@ def test_body_size_text_box_opening_on_a_note_marker_is_kept() -> None:
     assert _box_paragraphs(box, body_size=11.0) == [Paragraph("continues the paragraph.", B)]
 
 
+def test_text_box_set_a_little_smaller_than_the_body_is_a_footnote() -> None:
+    spans = [_span("4", flags=1, size=6.0), _span("A note.", size=9.5)]
+    box = LayoutBox(0, 0, 1, 1, "text", textlines=[{"spans": spans, "bbox": [0, 0, 1, 1]}])
+    assert _box_paragraphs(box, body_size=10.0) == []
+
+
 def test_text_box_barely_smaller_than_the_body_is_kept() -> None:
     spans = [_span("3", flags=1, size=6.0), _span("continues.", size=10.9)]
     box = LayoutBox(0, 0, 1, 1, "text", textlines=[{"spans": spans, "bbox": [0, 0, 1, 1]}])

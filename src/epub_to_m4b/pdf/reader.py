@@ -38,6 +38,10 @@ _HEADING_CLASSES = frozenset({"title", "section-header"})
 _TEXT_CLASS = "text"
 _BODY_CLASSES = frozenset({_TEXT_CLASS, "list-item"})
 _TABLE_CLASS = "table"
+# Largest size, as a fraction of the main text size, a mislabelled footnote
+# is set in. Footnotes are set clearly smaller; a region only slightly smaller
+# than the main text is body text.
+_FOOTNOTE_MAX_SIZE_RATIO = 0.95
 # PyMuPDF span flag for superscript text: note markers, never read aloud.
 _SUPERSCRIPT_FLAG = 1
 # Id and href of the single spine doc the PDF becomes.
@@ -156,7 +160,7 @@ def _is_footnote(box: Any, body_size: float) -> bool:
     return (
         bool(lines)
         and document_layout.is_superscripted(lines[0])
-        and (_main_size([box]) < body_size)
+        and _main_size([box]) < body_size * _FOOTNOTE_MAX_SIZE_RATIO
     )
 
 
@@ -212,7 +216,7 @@ def _spine_and_toc(
         anchor = f"p{page_number}"
         free = headings[index][used[index] :]
         if free:
-            first, last = _matching_headings(title, [key for _, key in free])
+            first, last = _matching_headings(title, free)
             anchor = f"{anchor}h{used[index] + first}"
             anchors[anchor] = free[first][0]
             used[index] += last + 1
@@ -223,18 +227,20 @@ def _spine_and_toc(
     return [SpineDoc(_DOC_HREF, _DOC_HREF, paragraphs, frozenset(), anchors)], entries
 
 
-def _matching_headings(title: str, keys: Sequence[str]) -> tuple[int, int]:
+def _matching_headings(title: str, free: Sequence[tuple[int, str]]) -> tuple[int, int]:
     """First and last index of the headings an outline entry starts at, among a
-    page's unclaimed headings: the earliest run of consecutive headings whose
-    joined text the title ends with (a title may add a label such as
-    "Chapter"; a chapter number and its name may be separate regions), else
-    just the first heading. A heading the outline does not list, such as a
-    closing "Notes" section, is so passed over."""
+    page's unclaimed headings as (paragraph index, ``heading_key``): the
+    earliest run of adjacent headings whose joined text the title ends with (a
+    title may add a label such as "Chapter"; a chapter number and its name may
+    be separate regions), else just the first heading. A heading the outline
+    does not list, such as a closing "Notes" section, is so passed over."""
     wanted = heading_key(title)
-    for first in range(len(keys)):
+    for first in range(len(free)):
         joined = ""
-        for last in range(first, len(keys)):
-            joined = f"{joined} {keys[last]}".strip()
+        for last in range(first, len(free)):
+            if last > first and free[last][0] != free[last - 1][0] + 1:
+                break  # body text between: no longer one heading
+            joined = f"{joined} {free[last][1]}".strip()
             if joined == wanted or (
                 len(joined) >= MIN_HEADING_KEY_CHARS and wanted.endswith(f" {joined}")
             ):

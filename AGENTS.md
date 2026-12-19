@@ -172,6 +172,7 @@ Every threshold or default lives as a named module constant next to a comment ex
 | `RUNNING_HEADER_MIN_DOCS` | `epub/chapters.py` | Docs a repeated first line must appear in to count as a running header |
 | `MIN_HEADING_KEY_CHARS` | `epub/chapters.py` | Shortest normalised heading key that can match a TOC label |
 | `_HEADING_CLASSES`, `_BODY_CLASSES`, `_TABLE_CLASS` | `pdf/reader.py` | Layout classes read aloud; every other class is dropped |
+| `_FOOTNOTE_MAX_SIZE_RATIO` | `pdf/reader.py` | Largest size, relative to the main text, of a text region dropped as a mislabelled footnote |
 | `COVER_DPI` | `pdf/reader.py` | Resolution page 1 is rendered at for the cover |
 | `AAC_BITRATE` | `audio/ffmpeg.py` | AAC bitrate for the `.m4b` |
 | `LOUDNESS_TARGET_LUFS` | `audio/ffmpeg.py` | Integrated loudness `loudnorm` normalizes the `.m4b` to |

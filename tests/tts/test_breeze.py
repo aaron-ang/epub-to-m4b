@@ -5,7 +5,6 @@ import json
 import logging
 import subprocess
 from collections.abc import Callable
-from dataclasses import replace
 from email.message import Message
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -91,7 +90,7 @@ def _config(tmp_path: Path, **overrides: object) -> BreezeConfig:
         cache_dir=tmp_path / "cache",
         port=7861,
     )
-    return replace(defaults, **overrides)
+    return defaults.model_copy(update=overrides)
 
 
 def test_reference_voice_created_on_first_use_and_reused_on_second(tmp_path: Path) -> None:
@@ -638,7 +637,7 @@ def test_model_route_non_object_body_raises(tmp_path: Path) -> None:
             return _health_response()
         return httpx.Response(200, json=[1, 2])
 
-    with pytest.raises(TTSError, match="JSON object"):
+    with pytest.raises(TTSError, match="should be an object"):
         BreezeEngine(_config(tmp_path), transport=httpx.MockTransport(handler))
 
 

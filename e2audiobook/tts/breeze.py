@@ -13,21 +13,24 @@ answers 409 while busy.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
 import os
 import wave
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from http import HTTPMethod
 from pathlib import Path
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import httpx
 import numpy as np
+from pydantic import Field, PositiveFloat, PositiveInt, ValidationError
 
 from e2audiobook.book import AudioClip
+from e2audiobook.schema import Command, ResponseModel, SidecarConfig, describe
 from e2audiobook.tts import guard
 from e2audiobook.tts.base import TTSEngine, fingerprint_digest, pcm16_to_float32
 from e2audiobook.tts.guard import DEFAULT_RUNAWAY_POLICY, RunawayPolicy
@@ -60,12 +63,10 @@ _BATCH_RESENDS = 1
 _SIDECAR_ENV = {"TRITON_PTXAS_PATH": "/usr/local/cuda/bin/ptxas"}
 
 
-@dataclass(frozen=True)
-class BreezeConfig:
+class BreezeConfig(SidecarConfig):
     # Starts the server; ends with the model (a local dir or an HF repo id,
     # resolved by breeze-tts). The sidecar appends --host/--port.
-    command: Sequence[str]
-    cache_dir: Path
+    command: Command
     # Any free unprivileged port; must match a server you want adopted.
     port: int = 7861
     instruction: str = _DEFAULT_INSTRUCTION
@@ -79,8 +80,7 @@ class BreezeConfig:
     batch_size: int = 64
 
 
-@dataclass(frozen=True)
-class ServerInfo:
+class ServerInfo(ResponseModel):
     """Model facts the Breeze server reports on ``GET /v1/model``.
 
     The server owns the model, so it is the source of truth for the codec
@@ -88,34 +88,16 @@ class ServerInfo:
     that partitions the clip cache, and its own request limits.
     """
 
-    frame_rate: float
-    model_digest: str
-    max_new_tokens: int
-    max_batch_texts: int
+    frame_rate: PositiveFloat
+    model_digest: Annotated[str, Field(min_length=1)]
+    max_new_tokens: PositiveInt
+    max_batch_texts: PositiveInt
 
-    @classmethod
-    def from_model_body(cls, body: Mapping[str, object], base_url: str) -> ServerInfo:
-        """Parse a ``/v1/model`` body; a missing or invalid field is a wrong server."""
-        frame_rate = _positive_number(body.get("frame_rate"))
-        model_digest = _nonempty_str(body.get("model_digest"))
-        max_new_tokens = _positive_int(body.get("max_new_tokens"))
-        max_batch_texts = _positive_int(body.get("max_batch_texts"))
-        if (
-            frame_rate is None
-            or model_digest is None
-            or max_new_tokens is None
-            or max_batch_texts is None
-        ):
-            parsed = {
-                "frame_rate": frame_rate,
-                "model_digest": model_digest,
-                "max_new_tokens": max_new_tokens,
-                "max_batch_texts": max_batch_texts,
-            }
-            bad = ", ".join(f"{k}={body.get(k)!r}" for k, v in parsed.items() if v is None)
-            raise _wrong_server(base_url, f"missing or invalid /v1/model field(s): {bad}")
 
-        return cls(frame_rate, model_digest, max_new_tokens, max_batch_texts)
+class _Health(ResponseModel):
+    """The fields of a ``GET /health`` body this engine reads."""
+
+    sample_rate: PositiveInt
 
 
 def _wrong_server(base_url: str, problem: str) -> TTSError:
@@ -123,22 +105,6 @@ def _wrong_server(base_url: str, problem: str) -> TTSError:
         f"Breeze server at {base_url}: {problem}. Stop it and start it with "
         "`breeze-tts-server` from the current breeze-tts"
     )
-
-
-def _positive_number(value: object) -> float | None:
-    if isinstance(value, int | float) and not isinstance(value, bool) and value > 0:
-        return float(value)
-    return None
-
-
-def _positive_int(value: object) -> int | None:
-    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
-        return value
-    return None
-
-
-def _nonempty_str(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None
 
 
 def _write_wav(path: Path, pcm_bytes: bytes, sample_rate: int) -> None:
@@ -212,15 +178,11 @@ class BreezeEngine(TTSEngine):
         response = request_local(
             self._client, HTTPMethod.GET, f"{base_url}/health", timeout=self.policy.request_timeout
         )
-        try:
-            body = response.json()
-        except ValueError:
-            body = None
-        sample_rate = _positive_int(body.get("sample_rate")) if isinstance(body, dict) else None
-        if response.status_code != httpx.codes.OK or sample_rate is None:
-            raise _wrong_server(base_url, "GET /health did not report a positive sample_rate")
+        if response.status_code == httpx.codes.OK:
+            with contextlib.suppress(ValidationError):
+                return _Health.model_validate_json(response.content).sample_rate
 
-        return sample_rate
+        raise _wrong_server(base_url, "GET /health did not report a positive sample_rate")
 
     def _fetch_server_info(self) -> ServerInfo:
         base_url = self._sidecar.base_url
@@ -234,13 +196,11 @@ class BreezeEngine(TTSEngine):
             raise _wrong_server(base_url, f"GET /v1/model answered {response.status_code}")
 
         try:
-            body = response.json()
-        except ValueError:
-            body = None
-        if not isinstance(body, dict):
-            raise _wrong_server(base_url, "GET /v1/model did not return a JSON object")
-
-        return ServerInfo.from_model_body(body, base_url)
+            return ServerInfo.model_validate_json(response.content)
+        except ValidationError as exc:
+            raise _wrong_server(
+                base_url, f"missing or invalid /v1/model field(s): {describe(exc)}"
+            ) from None
 
     def _load_or_create_reference_voice(self) -> tuple[Path, str]:
         ref_dir = self.config.cache_dir / "breeze"

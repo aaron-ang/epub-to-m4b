@@ -4,7 +4,6 @@ import json
 import math
 import threading
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +46,7 @@ def _config(tmp_path: Path, **overrides: object) -> DramaConfig:
         reference_text="Reference words.",
         cache_dir=tmp_path / "cache",
     )
-    return replace(defaults, **overrides)
+    return defaults.model_copy(update=overrides)
 
 
 def _transport(

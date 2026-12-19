@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from http import HTTPMethod
 
 import httpx
@@ -47,7 +47,7 @@ def _openai(
     defaults = OpenAIConfig(
         base_url="https://api.openai.com/", model="gpt-4o-mini-tts", voice="alloy"
     )
-    config = replace(defaults, **overrides)
+    config = defaults.model_copy(update=overrides)
     return OpenAIEngine(config, api_key=api_key, transport=transport, sleep=sleep)
 
 
@@ -58,7 +58,7 @@ def _elevenlabs(
     sleep: Callable[[float], None] = lambda _s: None,
     **overrides: object,
 ) -> ElevenLabsEngine:
-    config = replace(ElevenLabsConfig(voice_id="voice123"), **overrides)
+    config = ElevenLabsConfig(voice_id="voice123").model_copy(update=overrides)
     return ElevenLabsEngine(config, api_key=api_key, transport=transport, sleep=sleep)
 
 
@@ -69,7 +69,7 @@ def _deepgram(
     sleep: Callable[[float], None] = lambda _s: None,
     **overrides: object,
 ) -> DeepgramEngine:
-    config = replace(DeepgramConfig(), **overrides)
+    config = DeepgramConfig().model_copy(update=overrides)
     return DeepgramEngine(config, api_key=api_key, transport=transport, sleep=sleep)
 
 

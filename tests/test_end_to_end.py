@@ -8,7 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from e2audiobook.audio.ffmpeg import LOUDNESS_TARGET_LUFS, probe_chapters, run_command
+from e2audiobook.audio.ffmpeg import (
+    LOUDNESS_TARGET_LUFS,
+    ffprobe_chapters_command,
+    probe_chapters,
+    run_command,
+)
 from e2audiobook.cli import main
 from e2audiobook.epub.reader import read_book
 from e2audiobook.synth import cache
@@ -30,9 +35,9 @@ def test_convert_produces_playable_m4b_and_vtt(tiny_epub: Path, tmp_path: Path) 
     assert vtt_path.is_file()
 
     probe = probe_chapters(m4b_path)
-    chapters = probe["chapters"]
+    chapters = probe.chapters
     assert len(chapters) == 2
-    assert [c["tags"]["title"] for c in chapters] == ["One: The Beginning", "Two: The End"]
+    assert [c.tags["title"] for c in chapters] == ["One: The Beginning", "Two: The End"]
 
     book = read_book(tiny_epub)
     expected_sentences = sum(len(ch) for ch in book_to_sentences(book))
@@ -44,7 +49,7 @@ def test_convert_produces_playable_m4b_and_vtt(tiny_epub: Path, tmp_path: Path) 
     assert "[break]" not in vtt_text.lower()
     assert "[pause]" not in vtt_text.lower()
     for chapter in chapters:
-        title = chapter["tags"]["title"]
+        title = chapter.tags["title"]
         assert "[break]" not in title.lower()
         assert "[pause]" not in title.lower()
 
@@ -53,8 +58,9 @@ def test_convert_produces_playable_m4b_and_vtt(tiny_epub: Path, tmp_path: Path) 
     # though the chapters atom (populated independently from ffmetadata) and
     # every chapter's bytes were correct. Catch that by cross-checking the
     # container's overall duration against the last chapter's end_time.
-    container_duration = float(probe["format"]["duration"])
-    last_chapter_end = float(chapters[-1]["end_time"])
+    raw = json.loads(run_command(ffprobe_chapters_command(m4b_path)))
+    container_duration = float(raw["format"]["duration"])
+    last_chapter_end = float(raw["chapters"][-1]["end_time"])
     assert container_duration == pytest.approx(last_chapter_end, abs=0.1)
 
 
@@ -88,7 +94,7 @@ def test_damaged_m4b_is_rebuilt_even_when_newer_than_every_chapter(
         fh.truncate(100)
     assert main(argv) == 0
     assert m4b_path.stat().st_size > 100
-    assert len(probe_chapters(m4b_path)["chapters"]) == 2
+    assert len(probe_chapters(m4b_path).chapters) == 2
     # the encode went through a temp file that was moved into place, not
     # left behind next to the result.
     assert not [p for p in out_dir.iterdir() if p.name.startswith(".tiny-book")]

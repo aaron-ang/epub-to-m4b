@@ -18,6 +18,7 @@ with ``seed + round``. ``max_new_tokens`` counts codec frames.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import math
@@ -26,13 +27,14 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from http import HTTPMethod
-from pathlib import Path
 from typing import Any, ClassVar
 
 import httpx
 import soundfile as sf
+from pydantic import ValidationError, field_validator
 
 from e2audiobook.book import AudioClip
+from e2audiobook.schema import Command, ResponseModel, SidecarConfig, UserPath
 from e2audiobook.tts import guard
 from e2audiobook.tts.base import TTSEngine, fingerprint_digest
 from e2audiobook.tts.guard import DEFAULT_RUNAWAY_POLICY, RunawayPolicy
@@ -97,16 +99,14 @@ def _serve_command(command: Sequence[str], policy: SidecarPolicy) -> list[str]:
     return served
 
 
-@dataclass(frozen=True)
-class DramaConfig:
+class DramaConfig(SidecarConfig):
     # Starts the server, e.g. ["vllm", "serve", "fishaudio/drama-3", "--omni"];
     # the engine appends its init timeouts and the sidecar --host/--port.
-    command: Sequence[str]
+    command: Command
     # Audio the narrator voice is cloned from (WAV, FLAC or MP3, no longer
     # than the server accepts), and its exact transcript.
-    reference_audio: Path
+    reference_audio: UserPath
     reference_text: str
-    cache_dir: Path
     # Model id the server serves; requests and the clip cache key use it.
     model: str = "fishaudio/drama-3"
     # Any free unprivileged port; must match a server you want adopted.
@@ -116,6 +116,33 @@ class DramaConfig:
     # Texts per synthesize() call, all posted at once. The server decodes up
     # to its max_num_seqs together and queues the rest.
     batch_size: int = 64
+
+
+class _ModelCard(ResponseModel):
+    """One entry of ``GET /v1/models``: the served model and its context length."""
+
+    id: str
+    max_model_len: int | None = None
+
+    @field_validator("max_model_len", mode="before")
+    @classmethod
+    def _unreported(cls, value: object) -> object:
+        # A malformed length means "not reported", not "model not served".
+        return value if type(value) is int else None
+
+
+class _ModelList(ResponseModel):
+    data: list[_ModelCard]
+
+
+class _Voice(ResponseModel):
+    """One entry of ``GET /v1/audio/voices``; only its name is read."""
+
+    id: str | None = None
+
+
+class _VoiceList(ResponseModel):
+    uploaded_voices: list[_Voice]
 
 
 @dataclass
@@ -202,25 +229,22 @@ class DramaEngine(TTSEngine):
         """The served model's max_model_len; raises unless ``config.model`` is served."""
         base_url = self._sidecar.base_url
         response = self._request(HTTPMethod.GET, f"{base_url}/v1/models")
-        try:
-            body = response.json()
-        except ValueError:
-            body = None
-        data = body.get("data") if isinstance(body, dict) else None
-        cards = [m for m in data if isinstance(m, dict)] if isinstance(data, list) else []
-        served = [m.get("id") for m in cards]
-        if response.status_code != httpx.codes.OK or self.config.model not in served:
+        cards: list[_ModelCard] = []
+        if response.status_code == httpx.codes.OK:
+            with contextlib.suppress(ValidationError):
+                cards = _ModelList.model_validate_json(response.content).data
+        card = next((c for c in cards if c.id == self.config.model), None)
+        if card is None:
+            served = [c.id for c in cards]
             raise TTSError(
                 f"Drama server at {base_url} serves {served or 'no models'}, not "
                 f"{self.config.model!r}. Stop it, or set [engine.drama].model to match"
             )
 
-        card = cards[served.index(self.config.model)]
-        max_model_len = card.get("max_model_len")
-        if isinstance(max_model_len, bool) or not isinstance(max_model_len, int):
+        if card.max_model_len is None:
             raise TTSError(f"Drama server at {base_url} did not report max_model_len")
 
-        return max_model_len
+        return card.max_model_len
 
     def _request(
         self,
@@ -279,15 +303,14 @@ class DramaEngine(TTSEngine):
     def _ensure_voice(self) -> None:
         url = f"{self._sidecar.base_url}/v1/audio/voices"
         listed = self._request(HTTPMethod.GET, url)
-        try:
-            body = listed.json()
-        except ValueError:
-            body = None
-        uploaded = body.get("uploaded_voices") if isinstance(body, dict) else None
-        if listed.status_code != httpx.codes.OK or not isinstance(uploaded, list):
+        uploaded: list[_Voice] | None = None
+        if listed.status_code == httpx.codes.OK:
+            with contextlib.suppress(ValidationError):
+                uploaded = _VoiceList.model_validate_json(listed.content).uploaded_voices
+        if uploaded is None:
             raise TTSError(f"GET {url} answered {listed.status_code}: {listed.text[:200]}")
 
-        if any(isinstance(v, dict) and v.get("id") == self._voice for v in uploaded):
+        if any(v.id == self._voice for v in uploaded):
             return
 
         filename = self.config.reference_audio.name

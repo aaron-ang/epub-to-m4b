@@ -12,6 +12,7 @@ from e2audiobook.config import (
     check_env,
     legacy_warnings,
     load_config,
+    resolve_cache_dir,
     resolve_config_path,
 )
 from e2audiobook.tts.deepgram import DeepgramConfig
@@ -42,9 +43,48 @@ def test_load_config_explicit_path_via_env_var_missing_raises(
         load_config(None)
 
 
-def test_load_config_no_engine_table_yields_no_breeze(tmp_path: Path) -> None:
+def test_load_config_no_engine_table_yields_no_engines(tmp_path: Path) -> None:
+    path = _write(tmp_path / "config.toml", "# nothing configured\n")
+    assert load_config(path) == AppConfig()
+
+
+def test_load_config_unknown_top_level_table_raises(tmp_path: Path) -> None:
     path = _write(tmp_path / "config.toml", "[unrelated]\nkey = 1\n")
-    assert load_config(path) == AppConfig(breeze=None)
+    with pytest.raises(ConfigError, match=r"config file: unknown key\(s\): unrelated"):
+        load_config(path)
+
+
+def test_load_config_unknown_engine_table_raises(tmp_path: Path) -> None:
+    path = _write(tmp_path / "config.toml", "[engine.breze]\ncommand = ['x']\n")
+    with pytest.raises(ConfigError, match=r"\[engine\]: unknown key\(s\): breze"):
+        load_config(path)
+
+
+def test_load_config_engine_not_a_table_raises(tmp_path: Path) -> None:
+    path = _write(tmp_path / "config.toml", "engine = 1\n")
+    with pytest.raises(ConfigError, match=r"\[engine\]: Input should be"):
+        load_config(path)
+
+
+def test_load_config_names_every_table_with_unknown_keys(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path / "config.toml",
+        "[engine.openai]\nbase_url = 'u'\nvoice = 'v'\nfoo = 1\n[engine.deepgram]\nbar = 2\n",
+    )
+    with pytest.raises(
+        ConfigError,
+        match=(
+            r"\[engine\.openai\]: unknown key\(s\): foo; "
+            r"\[engine\.deepgram\]: unknown key\(s\): bar"
+        ),
+    ):
+        load_config(path)
+
+
+def test_load_config_rejects_cache_dir_key(tmp_path: Path) -> None:
+    path = _write(tmp_path / "config.toml", "[engine.breeze]\ncommand = ['x']\ncache_dir = '/x'\n")
+    with pytest.raises(ConfigError, match=r"\[engine\.breeze\]: cache_dir is not a config key"):
+        load_config(path)
 
 
 def test_load_config_merges_breeze_table_over_defaults(tmp_path: Path) -> None:
@@ -58,7 +98,7 @@ def test_load_config_merges_breeze_table_over_defaults(tmp_path: Path) -> None:
     )
     config = load_config(path, cache_dir=tmp_path / "cache")
     assert config.breeze is not None
-    assert config.breeze.command == ["uv", "run", "breeze-infer-api"]
+    assert config.breeze.command == ("uv", "run", "breeze-infer-api")
     assert config.breeze.port == 9999
     # Not present in TOML - falls back to BreezeConfig's own field defaults.
     assert config.breeze.cfg_scale == 4.0
@@ -110,7 +150,7 @@ def test_load_config_merges_drama_table_over_defaults(tmp_path: Path) -> None:
     )
     config = load_config(path, cache_dir=tmp_path / "cache")
     assert config.drama is not None
-    assert config.drama.command == ["vllm", "serve", "fishaudio/drama-3", "--omni"]
+    assert config.drama.command == ("vllm", "serve", "fishaudio/drama-3", "--omni")
     assert config.drama.reference_audio == Path("~/voice.wav").expanduser()
     assert config.drama.reference_text == "Hello there."
     assert config.drama.batch_size == 32
@@ -141,7 +181,9 @@ def test_load_config_drama_empty_command_raises(tmp_path: Path) -> None:
         reference_text = "Hello."
         """,
     )
-    with pytest.raises(ConfigError, match=r"\[engine\.drama\]\.command must be a non-empty"):
+    with pytest.raises(
+        ConfigError, match=r"\[engine\.drama\]\.command: Tuple should have at least 1 item"
+    ):
         load_config(path)
 
 
@@ -252,7 +294,9 @@ def _breeze_toml(tmp_path: Path, extra_line: str) -> Path:
 
 def test_load_config_breeze_port_string_raises(tmp_path: Path) -> None:
     path = _breeze_toml(tmp_path, 'port = "abc"')
-    with pytest.raises(ConfigError, match=r"\[engine\.breeze\]\.port: expected int, got str"):
+    with pytest.raises(
+        ConfigError, match=r"\[engine\.breeze\]\.port: Input should be a valid integer \(got str\)"
+    ):
         load_config(path, cache_dir=tmp_path / "cache")
 
 
@@ -267,7 +311,8 @@ def test_load_config_breeze_cfg_scale_int_accepted_for_float(tmp_path: Path) -> 
 def test_load_config_breeze_cfg_scale_bool_raises(tmp_path: Path) -> None:
     path = _breeze_toml(tmp_path, "cfg_scale = true")
     with pytest.raises(
-        ConfigError, match=r"\[engine\.breeze\]\.cfg_scale: expected float, got bool"
+        ConfigError,
+        match=r"\[engine\.breeze\]\.cfg_scale: Input should be a valid number \(got bool\)",
     ):
         load_config(path, cache_dir=tmp_path / "cache")
 
@@ -295,16 +340,27 @@ def test_load_config_openai_speed_string_raises(tmp_path: Path) -> None:
         speed = "fast"
         """,
     )
-    with pytest.raises(ConfigError, match=r"\[engine\.openai\]\.speed: expected float, got str"):
+    with pytest.raises(
+        ConfigError, match=r"\[engine\.openai\]\.speed: Input should be a valid number \(got str\)"
+    ):
         load_config(path)
 
 
 def test_load_config_elevenlabs_voice_id_int_raises(tmp_path: Path) -> None:
     path = _write(tmp_path / "config.toml", "[engine.elevenlabs]\nvoice_id = 12\n")
     with pytest.raises(
-        ConfigError, match=r"\[engine\.elevenlabs\]\.voice_id: expected str, got int"
+        ConfigError,
+        match=r"\[engine\.elevenlabs\]\.voice_id: Input should be a valid string \(got int\)",
     ):
         load_config(path)
+
+
+def test_legacy_env_names_still_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("E2A_CACHE_DIR")
+    monkeypatch.setenv("E2M_CACHE_DIR", str(tmp_path / "old"))
+    assert resolve_cache_dir() == tmp_path / "old"
+    monkeypatch.setenv("E2A_CACHE_DIR", str(tmp_path / "new"))
+    assert resolve_cache_dir() == tmp_path / "new"  # the current name wins
 
 
 def test_check_env_rejects_unknown_prefixed_names(monkeypatch: pytest.MonkeyPatch) -> None:

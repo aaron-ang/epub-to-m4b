@@ -16,6 +16,7 @@ from typing import ClassVar
 import httpx
 
 from e2audiobook.book import AudioClip
+from e2audiobook.schema import ConfigModel
 from e2audiobook.tts.base import TTSEngine, fingerprint_digest
 from e2audiobook.tts.http import new_client, pcm_response_to_clip, request_with_retry
 
@@ -26,8 +27,7 @@ _SAMPLE_RATE = 24000
 _MAX_CHARS = 1000
 
 
-@dataclass(frozen=True)
-class DeepgramConfig:
+class DeepgramConfig(ConfigModel):
     model: str = "aura-2-thalia-en"
     base_url: str = "https://api.deepgram.com"
     api_key_env: str = "DEEPGRAM_API_KEY"

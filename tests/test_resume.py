@@ -255,7 +255,7 @@ def test_kill_9_mid_render_then_rerun_resumes_without_resynthesizing_cached_clip
     m4b_path = out_dir / "resume-test-book.m4b"
     assert m4b_path.is_file()
     assert (out_dir / "resume-test-book.vtt").is_file()
-    assert len(probe_chapters(m4b_path)["chapters"]) == _N_CHAPTERS
+    assert len(probe_chapters(m4b_path).chapters) == _N_CHAPTERS
 
     # The claim under test, from two independent angles:
     # 1. the engine was never asked again for anything already cached;

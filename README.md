@@ -2,7 +2,7 @@
 
 Turn an EPUB or PDF into an M4B audiobook with chapter markers, cover art, and a WebVTT transcript.
 
-Formerly `epub-to-m4b`. To upgrade, move `~/.config/epub-to-m4b` to `~/.config/e2audiobook` and `~/.cache/epub-to-m4b` to `~/.cache/e2audiobook`, and rename `E2M_*` environment variables to `E2A_*`. Every run warns while an old dir is still in place.
+Formerly `epub-to-m4b`. To upgrade, move `~/.config/epub-to-m4b` to `~/.config/e2audiobook` and `~/.cache/epub-to-m4b` to `~/.cache/e2audiobook`. Every run warns while an old dir is still in place. `E2M_*` environment variables still work, so they need no rename; an `E2A_*` one set alongside wins.
 
 [![CI](https://github.com/aaron-ang/e2audiobook/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-ang/e2audiobook/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/e2audiobook.svg)](https://pypi.org/project/e2audiobook/)
@@ -74,7 +74,7 @@ pixi run e2audiobook convert book.epub --engine openai -o out/
 
 ## Configuration
 
-Config file resolution, first match wins: `--config PATH`, then `E2A_CONFIG` (both must exist), then `~/.config/e2audiobook/config.toml` (optional). Only `[engine.<name>]` tables are read; unknown keys, missing required keys, and wrong TOML types are errors.
+Config file resolution, first match wins: `--config PATH`, then `E2A_CONFIG` (both must exist), then `~/.config/e2audiobook/config.toml` (optional). Only `[engine.<name>]` tables are allowed; unknown tables or keys, missing required keys, and wrong TOML types are errors.
 
 | Env var              | Purpose                                              |
 |----------------------|------------------------------------------------------|

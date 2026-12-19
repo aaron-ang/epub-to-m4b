@@ -5,6 +5,38 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0](https://github.com/aaron-ang/e2audiobook/compare/v0.5.0...v0.6.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* the import package is e2audiobook.
+
+### Features
+
+* **cli:** preview chapters and confirm before convert ([0c01830](https://github.com/aaron-ang/e2audiobook/commit/0c01830cb9579c1b2311c1c5cdf7f32c49a2a9ab))
+* **epub:** start chapters at TOC fragment anchors ([8791fa2](https://github.com/aaron-ang/e2audiobook/commit/8791fa26ef426df4ac2dfd45b2a3d01d23255fed))
+* **pdf:** read PDFs natively via PyMuPDF's layout model ([e51d808](https://github.com/aaron-ang/e2audiobook/commit/e51d808ca88f96bf15a5df74da449ea14684f1ca))
+* rename to e2audiobook; flat layout ([#22](https://github.com/aaron-ang/e2audiobook/issues/22)) ([8a62079](https://github.com/aaron-ang/e2audiobook/commit/8a620791a376b95a254a395761706d941c58d930))
+* **tts:** append vLLM-Omni init timeouts to the Drama command ([#17](https://github.com/aaron-ang/e2audiobook/issues/17)) ([28fde22](https://github.com/aaron-ang/e2audiobook/commit/28fde2292bf423dc66f9d14c58a54e393fbffbbe))
+
+
+### Bug Fixes
+
+* **cli:** ask only from a foreground terminal ([964fdf2](https://github.com/aaron-ang/e2audiobook/commit/964fdf23b9a5bae841aa31ad2530d27b16ed4d54))
+* **epub:** keep excluded docs' hrefs out of namesake matches ([8015ee9](https://github.com/aaron-ang/e2audiobook/commit/8015ee90bc10b8ea1f5bc088b44b9ad4748ec296))
+* **epub:** let a kept doc win a tie with an excluded namesake ([3d7487e](https://github.com/aaron-ang/e2audiobook/commit/3d7487ee70e33e119c47f2bb7035d011337074e8))
+* **epub:** read spine items declared as text/html ([f30d57f](https://github.com/aaron-ang/e2audiobook/commit/f30d57f1257585fe1e8b321e14a9d37758ab02d9))
+* **epub:** resolve a file name only when one path has it ([7a35d72](https://github.com/aaron-ang/e2audiobook/commit/7a35d721ff6b3b6594cb2218f182c2a988fdad96))
+* **epub:** resolve TOC paths by unique path suffix ([79c2fa9](https://github.com/aaron-ang/e2audiobook/commit/79c2fa95e87f409bd0c02a6a489c0166639487bc))
+* **epub:** resolve TOC paths to the spine path sharing most segments ([4e18661](https://github.com/aaron-ang/e2audiobook/commit/4e1866175d20ff8617dd2e92792c61ebfbcea758))
+* **epub:** split at TOC fragments whose href names the file only ([aae5b8d](https://github.com/aaron-ang/e2audiobook/commit/aae5b8d8b9a944704c653e4701640c3046967bca))
+* fail clearly when a book has no readable text ([f7bc2f3](https://github.com/aaron-ang/e2audiobook/commit/f7bc2f32acc64883ed6772f86adb77a982db0e8b))
+* **pdf:** keep heading runs adjacent; footnotes clearly smaller ([2c89c8d](https://github.com/aaron-ang/e2audiobook/commit/2c89c8d9fa2a36f4c7a361aece7b421122907f7a))
+* **pdf:** match outline titles to headings; reject empty PDFs ([c047682](https://github.com/aaron-ang/e2audiobook/commit/c0476826e5f7badc8d021ebc7dc29133b30af32e))
+* **pdf:** start at split number headings; keep body-size superscripts ([b59c5e9](https://github.com/aaron-ang/e2audiobook/commit/b59c5e934a9e0934f58db83da034d84ad7753f95))
+* **pdf:** treat any deliberately smaller text region as a footnote ([cf97ded](https://github.com/aaron-ang/e2audiobook/commit/cf97ded576a16a7762d2cdeec463b3f9abdf2205))
+
 ## [0.5.0](https://github.com/aaron-ang/epub-to-m4b/compare/v0.4.0...v0.5.0) (2026-10-31)
 
 

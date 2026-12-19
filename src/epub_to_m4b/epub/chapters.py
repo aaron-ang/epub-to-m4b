@@ -10,6 +10,7 @@ from enum import Enum, auto
 from typing import Any
 
 from epub_to_m4b.book import Chapter, Paragraph, ParagraphKind
+from epub_to_m4b.errors import EpubToM4bError
 
 # epub:type tokens marking documents that are never read aloud.
 EXCLUDED_TYPES = frozenset(
@@ -169,7 +170,11 @@ def build_chapters(
         else _heading_drafts(docs, min_chars)
     )
     drafts = _merge_stubs(drafts, min_chars, book_title)
-    return [_finish(d, n) for n, d in enumerate(drafts, start=1)]
+    chapters = [_finish(d, n) for n, d in enumerate(drafts, start=1)]
+    if not chapters:
+        raise EpubToM4bError("no readable text found")
+
+    return chapters
 
 
 def is_excluded_doc(doc: SpineDoc) -> bool:

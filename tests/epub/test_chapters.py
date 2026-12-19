@@ -21,9 +21,10 @@ def doc(
     *paras: tuple[str, ParagraphKind] | str,
     href: str | None = None,
     types: frozenset[str] = frozenset(),
+    anchors: dict[str, int] | None = None,
 ) -> SpineDoc:
     ps = [Paragraph(p, B) if isinstance(p, str) else Paragraph(*p) for p in paras]
-    return SpineDoc(id_, href or f"{id_}.xhtml", ps, types)
+    return SpineDoc(id_, href or f"{id_}.xhtml", ps, types, anchors or {})
 
 
 def toc(*items: tuple[str, str] | tuple[str, str, int]) -> list[TocEntry]:
@@ -81,6 +82,32 @@ def test_map_drops_unresolved_and_backwards() -> None:
     docs = [doc("a"), doc("b"), doc("c")]
     entries = toc(("C", "c.xhtml"), ("A", "a.xhtml"), ("Z", "zzz.xhtml"))
     assert [i for i, _ in map_toc_to_spine(entries, docs)] == [2]
+
+
+# --- split_at_anchors ------------------------------------------------------
+
+
+def test_toc_fragment_starts_chapter_mid_document() -> None:
+    c = doc("c", ("One", H), LONG, ("Two", H), LONG, anchors={"two": 2})
+    chapters = build_chapters([c], toc(("One", "c.xhtml"), ("Two", "c.xhtml#two")), TITLE)
+    assert titles(chapters) == ["One", "Two"]
+    assert chapters[1].paragraphs[0].text == "Two"
+    assert chapters[0].source_ids == ("c",)
+    assert chapters[1].source_ids == ("c#two",)
+
+
+def test_unknown_or_leading_fragment_keeps_document_whole() -> None:
+    c = doc("c", ("One", H), LONG, ("Two", H), LONG, anchors={"top": 0})
+    entries = toc(("One", "c.xhtml#top"), ("Two", "c.xhtml#nope"))
+    chapters = build_chapters([c], entries, TITLE)
+    assert titles(chapters) == ["One"]
+    assert chapters[0].source_ids == ("c",)
+
+
+def test_fragments_deeper_than_toc_depth_do_not_split() -> None:
+    c = doc("c", ("One", H), LONG, ("1.1", H), LONG, anchors={"s": 2})
+    entries = toc(("One", "c.xhtml", 1), ("1.1", "c.xhtml#s", 2))
+    assert [ch.source_ids for ch in build_chapters([c], entries, TITLE)] == [("c",)]
 
 
 # --- build_chapters: TOC mode ----------------------------------------------

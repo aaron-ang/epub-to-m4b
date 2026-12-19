@@ -99,6 +99,27 @@ def test_text_html_spine_items_are_read(tmp_path: Path) -> None:
     assert [c.source_ids for c in book.chapters] == [("p1", "p2")]
 
 
+_FRAG_NCX = _EMPTY_NCX.replace(
+    "<navMap/>",
+    """<navMap>
+    <navPoint id="n1" playOrder="1">
+      <navLabel><text>One</text></navLabel><content src="page_1.html"/>
+    </navPoint>
+    <navPoint id="n2" playOrder="2">
+      <navLabel><text>Two</text></navLabel><content src="page_1.html#two"/>
+    </navPoint>
+  </navMap>""",
+)
+
+
+def test_toc_fragment_splits_document(tmp_path: Path) -> None:
+    body = f"<h1>One</h1><p>{_BODY}</p><h1 id='two'>Two</h1><p>{_BODY}</p>"
+    pages = {"page_1.html": xhtml(body), "page_2.html": xhtml("")}
+    book = read_book(_zip_epub(tmp_path / "frag.epub", _HTML_OPF, _FRAG_NCX, pages))
+    assert [c.title for c in book.chapters] == ["One", "Two"]
+    assert book.chapters[1].source_ids == ("p1#two", "p2")
+
+
 def test_book_without_text_raises(tmp_path: Path) -> None:
     path = _scanned_epub(tmp_path / "empty.epub", "")
     with pytest.raises(EpubToM4bError, match="no readable text"):

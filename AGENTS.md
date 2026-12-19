@@ -21,7 +21,7 @@ epub/reader ─> epub/chapters ─> text/normalize + split ─> synth/orchestrat
 | `book.py`            | `Book`, `Chapter`, `Paragraph`, `Sentence`, `AudioClip`        |
 | `errors.py`          | `EpubToM4bError`: base for user-facing errors; CLI exit 1      |
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |
-| `epub/`              | ebooklib + BeautifulSoup -> `Book`; TOC/heading chaptering     |
+| `epub/`              | ebooklib + BeautifulSoup -> `Book`; TOC/heading chaptering; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
 | `text/`              | `normalize.py`: NeMo (per language, output used as is); `split.py`: sentence split |
 | `tts/`               | `TTSEngine` ABC, registry, engines, HTTP retry, sidecar, guard |
 | `synth/`             | Clip cache, batching, orchestrator                             |

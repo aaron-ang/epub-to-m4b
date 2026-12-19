@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from enum import Enum, auto
+from itertools import pairwise
 from typing import Any
 
 from epub_to_m4b.book import Chapter, Paragraph, ParagraphKind
@@ -103,6 +104,8 @@ class SpineDoc:
     href: str
     paragraphs: list[Paragraph]
     epub_types: frozenset[str]
+    # Element id -> index of the paragraph it falls on; TOC fragments split here.
+    anchors: Mapping[str, int] = field(default_factory=dict)
 
     @property
     def body_chars(self) -> int:
@@ -159,8 +162,9 @@ def build_chapters(
     toc_depth: int = DEFAULT_TOC_DEPTH,
     min_chars: int = DEFAULT_MIN_CHARS,
 ) -> list[Chapter]:
-    docs = remove_running_headers([d for d in spine if not is_excluded_doc(d)], book_title)
     entries = [e for e in toc if e.depth <= toc_depth]
+    kept = [d for d in spine if not is_excluded_doc(d)]
+    docs = remove_running_headers(split_at_anchors(kept, entries), book_title)
     starts = map_toc_to_spine(entries, docs)
     text_docs = [i for i, d in enumerate(docs) if d.body_chars > 0]
     covered = {i for i, _ in starts if i in text_docs}
@@ -183,20 +187,55 @@ def is_excluded_doc(doc: SpineDoc) -> bool:
     return bool(doc.epub_types & EXCLUDED_TYPES) and not (doc.epub_types & KEPT_TYPES)
 
 
+def split_at_anchors(docs: Sequence[SpineDoc], entries: Sequence[TocEntry]) -> list[SpineDoc]:
+    """Cut each doc where a TOC entry's fragment lands mid-document, so that
+    entry's chapter starts at its anchor instead of the top of the file. A
+    piece's id and href keep the fragment, so ``map_toc_to_spine`` resolves
+    the entry to that piece. Unknown fragments, and fragments on the first
+    paragraph or past the last, leave the doc whole."""
+    by_path = {_norm_href(d.href): d for d in docs}
+    cuts: dict[str, list[str]] = {}
+    for entry in entries:
+        path, _, fragment = entry.href.partition("#")
+        doc = by_path.get(_norm_href(path))
+        if doc is None or not 0 < doc.anchors.get(fragment, 0) < len(doc.paragraphs):
+            continue
+        fragments = cuts.setdefault(doc.href, [])
+        if fragment not in fragments:
+            fragments.append(fragment)
+    out: list[SpineDoc] = []
+    for doc in docs:
+        starts: dict[int, str] = {}
+        for fragment in cuts.get(doc.href, []):
+            starts.setdefault(doc.anchors[fragment], fragment)
+        for a, b in pairwise([0, *sorted(starts), len(doc.paragraphs)]):
+            suffix = f"#{starts[a]}" if a in starts else ""
+            out.append(
+                SpineDoc(doc.id + suffix, doc.href + suffix, doc.paragraphs[a:b], doc.epub_types)
+            )
+    return out
+
+
 def map_toc_to_spine(
     entries: Sequence[TocEntry], docs: Sequence[SpineDoc]
 ) -> list[tuple[int, TocEntry]]:
-    """Resolve each entry to a spine index; drops unresolvable, duplicate, or backwards targets."""
-    by_href = {_norm_href(d.href): i for i, d in enumerate(docs)}
+    """Resolve each entry to a spine index; drops unresolvable, duplicate, or backwards targets.
+
+    A fragment resolves to the piece ``split_at_anchors`` cut there, otherwise
+    to its document's first piece."""
+    by_target: dict[str, int] = {}
     by_base: dict[str, int] = {}
     for i, d in enumerate(docs):
+        by_target.setdefault(_norm_target(d.href), i)
         by_base.setdefault(posixpath.basename(_norm_href(d.href)), i)
     out: list[tuple[int, TocEntry]] = []
     seen: set[int] = set()
     last = -1
     for entry in entries:
         href = _norm_href(entry.href)
-        idx = by_href.get(href)
+        idx = by_target.get(_norm_target(entry.href))
+        if idx is None:
+            idx = by_target.get(href)
         if idx is None:
             idx = by_base.get(posixpath.basename(href))
         if idx is None or idx in seen or idx < last:
@@ -205,6 +244,12 @@ def map_toc_to_spine(
         last = idx
         out.append((idx, entry))
     return out
+
+
+def _norm_target(href: str) -> str:
+    """``_norm_href`` with the fragment kept, so pieces of one document stay distinct."""
+    _, sep, fragment = href.partition("#")
+    return _norm_href(href) + sep + fragment
 
 
 def _norm_href(href: str) -> str:

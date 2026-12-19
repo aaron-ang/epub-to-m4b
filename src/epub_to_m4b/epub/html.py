@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import warnings
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 from bs4.element import PageElement
@@ -44,13 +45,38 @@ _LABEL_MAX_CHARS = 80
 _NOTE_MARKER_RE = re.compile(r"\s*\[\d{1,3}\]")
 
 
+@dataclass(frozen=True, slots=True)
+class _Anchor:
+    """Where an element id sits in the walk's paragraph stream."""
+
+    id: str
+
+
 def parse_document(xhtml: bytes | str) -> tuple[list[Paragraph], frozenset[str]]:
     """Return the document's paragraphs and the semantic types on body/section elements."""
+    paragraphs, epub_types, _ = parse_anchored(xhtml)
+    return paragraphs, epub_types
+
+
+def parse_anchored(
+    xhtml: bytes | str,
+) -> tuple[list[Paragraph], frozenset[str], dict[str, int]]:
+    """``parse_document`` plus the index of the paragraph each element id falls on.
+
+    An id inside a paragraph maps to that paragraph; an id on an element with
+    no text of its own maps to the next paragraph (the paragraph count, past
+    the last one, when nothing follows). The first occurrence of an id wins.
+    """
     soup = _soup(xhtml)
     root: Tag = soup.body or soup
-    epub_types = _epub_types(soup)
-    paragraphs = [_promote_label(p) for p in _walk(root)]
-    return paragraphs, epub_types
+    paragraphs: list[Paragraph] = []
+    anchors: dict[str, int] = {}
+    for item in _walk(root):
+        if isinstance(item, _Anchor):
+            anchors.setdefault(item.id, len(paragraphs))
+        else:
+            paragraphs.append(_promote_label(item))
+    return paragraphs, _epub_types(soup), anchors
 
 
 def _soup(xhtml: bytes | str) -> BeautifulSoup:
@@ -114,11 +140,21 @@ def _has_block_descendant(tag: Tag) -> bool:
     return tag.find(list(BLOCK_TAGS - {"br"})) is not None
 
 
-def _walk(node: Tag) -> Iterator[Paragraph]:
+def _ids(tag: Tag) -> Iterator[_Anchor]:
+    """Ids on ``tag`` and its descendants, in document order."""
+    for el in (tag, *tag.find_all(id=True)):
+        if isinstance(el, Tag) and (value := _attr(el, "id")):
+            yield _Anchor(value)
+
+
+def _walk(node: Tag) -> Iterator[Paragraph | _Anchor]:
     """Emit inline runs of `node` as BODY paragraphs; recurse into block children."""
     run: list[PageElement] = []
+    run_ids: list[_Anchor] = []
 
-    def flush() -> Iterator[Paragraph]:
+    def flush() -> Iterator[Paragraph | _Anchor]:
+        yield from run_ids
+        run_ids.clear()
         text = _collapse(_run_text(run))
         run.clear()
         if text:
@@ -134,20 +170,26 @@ def _walk(node: Tag) -> Iterator[Paragraph]:
         name = child.name.lower()
         if name not in BLOCK_TAGS and not _has_block_descendant(child):
             run.append(child)
+            run_ids.extend(_ids(child))
             continue
         yield from flush()
         yield from _block(child, name)
     yield from flush()
 
 
-def _block(child: Tag, name: str) -> Iterator[Paragraph]:
+def _block(child: Tag, name: str) -> Iterator[Paragraph | _Anchor]:
     if name in HEADING_TAGS:
+        yield from _ids(child)
         yield from _split_on_br(child, ParagraphKind.HEADING)
     elif name == "table":
+        yield from _ids(child)
         yield from _table_rows(child)
     elif name in BODY_TAGS and not _has_block_descendant(child):
+        yield from _ids(child)
         yield from _split_on_br(child, ParagraphKind.BODY)
     elif name not in {"br", "hr"}:
+        if own_id := _attr(child, "id"):
+            yield _Anchor(own_id)
         yield from _walk(child)
 
 

@@ -20,6 +20,8 @@ from epub_to_m4b.epub.html import parse_document
 
 __all__ = ["SpineDoc", "read_book", "read_spine"]
 
+_HTML_MEDIA_TYPE = "text/html"
+
 
 def read_book(
     path: Path, *, toc_depth: int = DEFAULT_TOC_DEPTH, min_chars: int = DEFAULT_MIN_CHARS
@@ -67,11 +69,15 @@ def _spine_docs(ebook: Any) -> list[SpineDoc]:
     docs: list[SpineDoc] = []
     for idref, _linear in ebook.spine:
         item = ebook.get_item_with_id(idref)
-        if item is None or item.get_type() != ITEM_DOCUMENT:
+        if item is None or not _is_document(item):
             continue
         paragraphs, epub_types = parse_document(item.get_content())
         docs.append(SpineDoc(str(idref), str(item.get_name()), paragraphs, epub_types))
     return docs
+
+
+def _is_document(item: Any) -> bool:
+    return bool(item.get_type() == ITEM_DOCUMENT or item.media_type == _HTML_MEDIA_TYPE)
 
 
 def _cover(ebook: Any) -> tuple[bytes | None, str | None]:

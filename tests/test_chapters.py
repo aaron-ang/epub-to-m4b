@@ -1,17 +1,20 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import pytest
 
 from e2audiobook.book import Chapter, Paragraph, ParagraphKind
 from e2audiobook.chapters import (
+    REPEATED_EDGE_MAX_WORDS,
+    REPEATED_EDGE_MIN_DOCS,
     SpineDoc,
     TocEntry,
     build_chapters,
     flatten_toc,
     map_toc_to_spine,
     remove_running_headers,
+    strip_repeated_edges,
 )
 
 H = ParagraphKind.HEADING
@@ -352,6 +355,147 @@ def test_running_header_only_checks_first_heading() -> None:
     assert all(
         sum(p.kind is H for p in d.paragraphs) == 2 for d in remove_running_headers(docs, TITLE)
     )
+
+
+# --- strip_repeated_edges ---------------------------------------------------
+
+MARK = "Downloaded from http://example.org/book.pdf by guest"
+PAGES = REPEATED_EDGE_MIN_DOCS
+
+
+def body_texts(docs: list[SpineDoc]) -> list[list[str]]:
+    return [[p.text for p in d.paragraphs] for d in docs]
+
+
+def test_repeated_closing_text_is_stripped_everywhere() -> None:
+    docs = [doc(f"d{i}", f"Text of page {i}. {MARK}") for i in range(PAGES)]
+    docs.append(doc("fig", f"Figure 1. {MARK} Axis label"))  # mid-paragraph next to a figure
+    docs.append(doc("blank", MARK))  # a watermark-only page loses its paragraph
+    docs.append(doc("wrapped", f"({MARK}.)"))  # also when punctuation wraps it
+    docs.append(doc("rule", "* * *"))  # punctuation it never touched stays
+    assert body_texts(strip_repeated_edges(docs)) == [
+        *[[f"Text of page {i}."] for i in range(PAGES)],
+        ["Figure 1. Axis label"],
+        [],
+        [],
+        ["* * *"],
+    ]
+
+
+def test_repeated_opening_text_is_stripped() -> None:
+    words = [f"Word{i}" for i in range(PAGES)]
+    docs = [doc(w, f"{MARK} {w} begins.") for w in words]
+    assert body_texts(strip_repeated_edges(docs)) == [[f"{w} begins."] for w in words]
+
+
+def test_repeated_edge_needs_most_docs() -> None:
+    # Enough marked docs for the floor, but only a third of the book.
+    docs = [
+        doc(f"d{i}", f"Text {i}. {MARK}" if i < PAGES else f"Text {i}.") for i in range(3 * PAGES)
+    ]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_standalone_copies_do_not_outvote_pasted_ones() -> None:
+    standalone = [doc(f"s{i}", f"Prose of page s{i}.", MARK) for i in range(PAGES + 1)]
+    pasted = [doc(f"p{i}", f"Prose of page p{i}. {MARK}") for i in range(PAGES)]
+    out = body_texts(strip_repeated_edges(standalone + pasted))
+    assert all(MARK not in text for texts in out for text in texts)
+
+
+def test_repeated_closing_paragraph_is_kept() -> None:
+    # A letter's sign-off on its own line is prose, like any watermark line.
+    docs = [doc(f"d{i}", f"Letter {i}.", "Your affectionate uncle SCREWTAPE") for i in range(PAGES)]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_watermark_longer_than_counted_run_is_stripped() -> None:
+    long_mark = " ".join(f"w{j}" for j in range(REPEATED_EDGE_MAX_WORDS + 5))
+    docs = [doc(f"d{i}", f"Prose of page {i}. {long_mark}") for i in range(PAGES)]
+    assert body_texts(strip_repeated_edges(docs)) == [[f"Prose of page {i}."] for i in range(PAGES)]
+
+
+def test_formula_opening_most_but_not_nearly_all_chapters_is_kept() -> None:
+    formula = "And the voice spoke unto the people, saying,"
+    docs = [
+        doc(f"d{i}", f"{formula} word{i} follows." if i % 4 else f"Other start {i}.")
+        for i in range(2 * PAGES)
+    ]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_repeated_paragraph_is_not_an_edge() -> None:
+    docs = [doc(f"d{i}", LONG) for i in range(PAGES)]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_refrain_in_a_short_book_is_kept() -> None:
+    docs = [doc(f"d{i}", f"Story {i}, {MARK}") for i in range(REPEATED_EDGE_MIN_DOCS - 1)]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_short_repeated_edge_is_kept() -> None:
+    docs = [doc(f"d{i}", f"Story {i}. The end.") for i in range(PAGES)]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_headings_are_never_stripped_but_table_rows_are() -> None:
+    docs = [doc(f"d{i}", f"{MARK} word{i} begins.") for i in range(PAGES)]
+    docs.append(doc("h", (MARK, H), (f"cell | {MARK}", ParagraphKind.TABLE_ROW)))
+    assert body_texts(strip_repeated_edges(docs))[-1] == [MARK, "cell |"]
+
+
+def test_book_with_mostly_headed_docs_is_left_alone() -> None:
+    # A devotional: a doc per day, each opening with a heading and closing
+    # its prayer the same way.
+    amen = "In the holy name, Amen."
+    docs = [doc(f"d{i}", (f"Day {i}", H), f"Prayer {i}. {amen}") for i in range(2 * PAGES)]
+    assert strip_repeated_edges(docs) == docs
+
+
+@pytest.mark.parametrize("every", [2, 4])
+def test_both_watermark_versions_are_stripped(every: int) -> None:
+    docs = [
+        doc(f"d{i}", f"Prose {i}. University of Foo. {MARK}" if i % every else f"Prose {i}. {MARK}")
+        for i in range(4 * PAGES)
+    ]
+    out = body_texts(strip_repeated_edges(docs))
+    assert out[:2] == [["Prose 0."], ["Prose 1."]]
+
+
+@pytest.mark.parametrize("variant", [lambda i: "devoted", lambda i: f"rare{i}"])
+def test_versions_of_a_standalone_sign_off_are_kept(variant: Callable[[int], str]) -> None:
+    tail = "uncle, the Senior Tempter SCREWTAPE"
+    docs = [
+        doc(f"d{i}", f"Letter {i}.", f"Your {'affectionate' if i % 3 else variant(i)} {tail}")
+        for i in range(4 * PAGES)
+    ]
+    assert strip_repeated_edges(docs) == docs
+
+
+def test_watermark_wrapped_in_punctuation_is_stripped() -> None:
+    docs = [doc(f"d{i}", f"Text of page {i}. {MARK}") for i in range(PAGES)]
+    docs.append(doc("fig", f"Figure 1 ({MARK}) axis; {MARK}s, {MARK}'s, pre-{MARK}, l'{MARK} stay"))
+    assert body_texts(strip_repeated_edges(docs))[-1] == [
+        f"Figure 1 () axis; {MARK}s, {MARK}'s, pre-{MARK}, l'{MARK} stay"
+    ]
+
+
+def test_book_with_a_toc_entry_per_doc_is_left_alone() -> None:
+    # Day titles styled as plain paragraphs: no headings, but the TOC names each day.
+    amen = "In the holy name, Amen."
+    docs = [doc(f"d{i}", f"Day {i}", f"Prayer {i}. {amen}") for i in range(2 * PAGES)]
+    entries = toc(*[(f"Day {i}", f"d{i}.xhtml", 2) for i in range(2 * PAGES)])
+    chapters = build_chapters(docs, entries, "Book")
+    assert all(c.paragraphs[-1].text.endswith(amen) for c in chapters)
+
+
+def test_book_without_toc_or_headings_warns(caplog: pytest.LogCaptureFixture) -> None:
+    build_chapters([doc("a", LONG), doc("b", LONG)], [], "Book")
+    assert "Book has no table of contents or chapter headings" in caplog.text
+    caplog.clear()
+    build_chapters([doc("a", ("One", H), LONG)], [], "Book")
+    assert caplog.text == ""
 
 
 # --- stub merge and titles ---------------------------------------------------

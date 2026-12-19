@@ -25,7 +25,7 @@ epub/reader ─> chapters      ─> text/normalize + split ─> synth/orchestrat
 | `errors.py`          | `E2AudiobookError`: base for user-facing errors; CLI exit 1      |
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |
 | `read.py`            | Extension -> reader (`BookReader` protocol); unknown extension is an `E2AudiobookError` |
-| `chapters.py`        | `SpineDoc`s + `TocEntry`s -> `Chapter`s, shared by both readers: TOC/heading chaptering; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
+| `chapters.py`        | `SpineDoc`s + `TocEntry`s -> `Chapter`s, shared by both readers: TOC/heading chaptering, watermark text repeated across docs stripped, warning when neither TOC nor headings give chapters; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
 | `epub/`              | ebooklib + BeautifulSoup -> `SpineDoc`s + `TocEntry`s -> `Book` |
 | `pdf/`               | PyMuPDF layout model -> `Book`: regions kept or dropped by layout class; the whole PDF is one `SpineDoc`, cut at outline entries (each claims the next heading on its page that its title matches, else the next one) |
 | `text/`              | `normalize.py`: NeMo (per language, output used as is); `split.py`: sentence split |
@@ -173,6 +173,7 @@ Every threshold or default lives as a named module constant next to a comment ex
 | `MIN_TOC_COVERAGE` | `chapters.py` | Fraction of text docs the TOC must cover before it is trusted over headings |
 | `MAX_TITLE_BYTES` | `chapters.py` | Longest heading text accepted as a chapter title |
 | `RUNNING_HEADER_MIN_DOCS` | `chapters.py` | Docs a repeated first line must appear in to count as a running header |
+| `REPEATED_EDGE_MIN_SHARE`, `REPEATED_EDGE_MIN_DOCS`, `REPEATED_EDGE_MIN_CHARS`, `REPEATED_EDGE_MAX_WORDS` | `chapters.py` | Share of text docs (and floor on how many have it pasted onto prose) whose edge paragraph must open or close with the same text for it to be stripped as a watermark; shortest such text; longest run counted per doc, in words |
 | `MIN_HEADING_KEY_CHARS` | `chapters.py` | Shortest normalised heading key that can match a TOC label |
 | `_HEADING_CLASSES`, `_BODY_CLASSES`, `_TABLE_CLASS` | `pdf/reader.py` | Layout classes read aloud; every other class is dropped |
 | `_FOOTNOTE_MAX_SIZE_RATIO` | `pdf/reader.py` | Largest size, relative to the main text, of a text region dropped as a mislabelled footnote |

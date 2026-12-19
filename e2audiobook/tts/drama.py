@@ -34,7 +34,7 @@ import soundfile as sf
 from pydantic import ValidationError, field_validator
 
 from e2audiobook.book import AudioClip
-from e2audiobook.schema import Command, ResponseModel, SidecarConfig, UserPath
+from e2audiobook.schema import Command, ResponseModel, SidecarConfig, UserPath, valid_items
 from e2audiobook.tts import guard
 from e2audiobook.tts.base import TTSEngine, fingerprint_digest
 from e2audiobook.tts.guard import DEFAULT_RUNAWAY_POLICY, RunawayPolicy
@@ -134,6 +134,11 @@ class _ModelCard(ResponseModel):
 class _ModelList(ResponseModel):
     data: list[_ModelCard]
 
+    @field_validator("data", mode="before")
+    @classmethod
+    def _drop_malformed(cls, value: object) -> object:
+        return valid_items(_ModelCard, value)
+
 
 class _Voice(ResponseModel):
     """One entry of ``GET /v1/audio/voices``; only its name is read."""
@@ -143,6 +148,11 @@ class _Voice(ResponseModel):
 
 class _VoiceList(ResponseModel):
     uploaded_voices: list[_Voice]
+
+    @field_validator("uploaded_voices", mode="before")
+    @classmethod
+    def _drop_malformed(cls, value: object) -> object:
+        return valid_items(_Voice, value)
 
 
 @dataclass

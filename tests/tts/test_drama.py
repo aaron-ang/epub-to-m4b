@@ -217,6 +217,27 @@ def test_changed_transcript_uploads_a_new_voice(tmp_path: Path) -> None:
     assert len(set(voices)) == 2
 
 
+def test_malformed_list_entries_are_skipped(tmp_path: Path) -> None:
+    uploads: list[bytes] = []
+    known = _config(tmp_path)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/health":
+            return httpx.Response(200)
+        if request.url.path == "/v1/models":
+            cards = [{"object": "model"}, {"id": _MODEL, "max_model_len": 8192}]
+            return httpx.Response(200, json={"data": cards})
+        if request.method == "GET":
+            return httpx.Response(200, json={"uploaded_voices": ["bad", {"id": 3}]})
+        uploads.append(request.read())
+        return httpx.Response(200, json={"success": True})
+
+    with DramaEngine(known, transport=httpx.MockTransport(handler)):
+        pass
+
+    assert len(uploads) == 1  # the model was found; the voice list read as empty
+
+
 def test_failed_voice_upload_raises(tmp_path: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/health":

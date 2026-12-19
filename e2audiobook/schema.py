@@ -9,6 +9,7 @@ number. The one coercion kept is int -> float, since TOML and JSON write
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 from typing import Annotated
 
@@ -68,6 +69,21 @@ UserPath = Annotated[Path, Field(strict=False), AfterValidator(Path.expanduser)]
 # A server command line: a non-empty array of strings. Lax so a TOML array
 # (a list) becomes a tuple; the strings themselves stay strict.
 Command = Annotated[tuple[str, ...], Field(strict=False, min_length=1)]
+
+
+def valid_items[M: BaseModel](model: type[M], value: object) -> object:
+    """A before-validator body for a list field: keep the entries that
+    validate as ``model`` and drop the rest, so one malformed entry in a
+    server's list doesn't hide the good ones. A non-list is passed through
+    for the field's own validation to reject."""
+    if not isinstance(value, list):
+        return value
+
+    kept: list[M] = []
+    for item in value:
+        with contextlib.suppress(ValidationError):
+            kept.append(model.model_validate(item))
+    return kept
 
 
 def error_key(error: ErrorDetails) -> str:

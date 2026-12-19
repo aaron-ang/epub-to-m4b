@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Protocol
 
 from e2audiobook.book import Book
+from e2audiobook.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
 from e2audiobook.epub import reader as epub_reader
-from e2audiobook.epub.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
 from e2audiobook.errors import EpubToM4bError
 from e2audiobook.pdf import reader as pdf_reader
 

@@ -19,7 +19,7 @@ import pymupdf
 from pymupdf4llm.helpers import document_layout
 
 from e2audiobook.book import Book, Paragraph, ParagraphKind, file_sha256
-from e2audiobook.epub.chapters import (
+from e2audiobook.chapters import (
     DEFAULT_MIN_CHARS,
     DEFAULT_TOC_DEPTH,
     MIN_HEADING_KEY_CHARS,

@@ -8,7 +8,7 @@ from typing import Any
 from ebooklib import ITEM_COVER, ITEM_DOCUMENT, ITEM_IMAGE, epub
 
 from e2audiobook.book import Book, file_sha256
-from e2audiobook.epub.chapters import (
+from e2audiobook.chapters import (
     DEFAULT_MIN_CHARS,
     DEFAULT_TOC_DEPTH,
     SpineDoc,

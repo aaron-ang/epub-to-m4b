@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 from bs4.element import PageElement
 
 from e2audiobook.book import Paragraph, ParagraphKind
-from e2audiobook.epub.chapters import NOTE_LIST_TYPES
+from e2audiobook.chapters import NOTE_LIST_TYPES
 
 HEADING_TAGS = frozenset({"h1", "h2", "h3", "h4"})
 BODY_TAGS = frozenset({"p", "li", "blockquote", "dd", "dt", "figcaption"})

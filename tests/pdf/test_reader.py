@@ -7,7 +7,7 @@ import pytest
 from pymupdf4llm.helpers.document_layout import LayoutBox
 
 from e2audiobook.book import Paragraph, ParagraphKind
-from e2audiobook.epub.chapters import build_chapters
+from e2audiobook.chapters import build_chapters
 from e2audiobook.errors import EpubToM4bError
 from e2audiobook.pdf.reader import (
     _box_paragraphs,

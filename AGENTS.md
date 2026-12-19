@@ -5,14 +5,14 @@ Module layout, interfaces, and conventions for contributors. Usage: [README.md](
 ## Pipeline
 
 ```
-epub/reader ─> epub/chapters ─> text/normalize + split ─> synth/orchestrator ─> audio/assemble ─> audio/ffmpeg ─> <out_dir>/<slug>.m4b
+epub/reader ─> chapters      ─> text/normalize + split ─> synth/orchestrator ─> audio/assemble ─> audio/ffmpeg ─> <out_dir>/<slug>.m4b
   (Book)        (Chapter[])       (Sentence[])              │        ↕            (chapter FLAC)  └> audio/vtt ─> <out_dir>/<slug>.vtt
                                                             ▼        │
                                                           tts/*  synth/cache ◄─► <cache_dir>/clips/<fingerprint>/<key>.flac        (clips, shared across books)
                                                        (AudioClip)           ◄─► <out_dir>/.work/<book>/chapters/<idx>.{flac,json}  (assembled chapters, per book)
 ```
 
-`read.py` picks `epub/reader` or `pdf/reader` by file extension. Both turn the book into `SpineDoc`s plus `TocEntry`s and hand them to `epub/chapters`.
+`read.py` picks `epub/reader` or `pdf/reader` by file extension. Both turn the book into `SpineDoc`s plus `TocEntry`s and hand them to `chapters`.
 
 ## Layout
 
@@ -24,7 +24,8 @@ epub/reader ─> epub/chapters ─> text/normalize + split ─> synth/orchestrat
 | `errors.py`          | `EpubToM4bError`: base for user-facing errors; CLI exit 1      |
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |
 | `read.py`            | Extension -> reader (`BookReader` protocol); unknown extension is an `EpubToM4bError` |
-| `epub/`              | ebooklib + BeautifulSoup -> `Book`; TOC/heading chaptering; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
+| `chapters.py`        | `SpineDoc`s + `TocEntry`s -> `Chapter`s, shared by both readers: TOC/heading chaptering; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
+| `epub/`              | ebooklib + BeautifulSoup -> `SpineDoc`s + `TocEntry`s -> `Book` |
 | `pdf/`               | PyMuPDF layout model -> `Book`: regions kept or dropped by layout class; the whole PDF is one `SpineDoc`, cut at outline entries (each claims the next heading on its page that its title matches, else the next one) |
 | `text/`              | `normalize.py`: NeMo (per language, output used as is); `split.py`: sentence split |
 | `tts/`               | `TTSEngine` ABC, registry, engines, HTTP retry, sidecar, guard |
@@ -165,12 +166,12 @@ Every threshold or default lives as a named module constant next to a comment ex
 | `PROGRESS_STEP_PERCENT` | `progress.py` | Percent of batches / encoded audio between progress lines |
 | `DEFAULT_MAX_CHARS` | `text/split.py` | Longest clip text for an engine that sets no `max_chars` |
 | `DEFAULT_FILL_CHARS` | `text/split.py` | Budget for packing short consecutive sentences into one clip |
-| `DEFAULT_TOC_DEPTH` | `epub/chapters.py` | TOC nesting level that starts a chapter |
-| `DEFAULT_MIN_CHARS` | `epub/chapters.py` | Body chars below which a chapter is a stub and merges |
-| `MIN_TOC_COVERAGE` | `epub/chapters.py` | Fraction of text docs the TOC must cover before it is trusted over headings |
-| `MAX_TITLE_BYTES` | `epub/chapters.py` | Longest heading text accepted as a chapter title |
-| `RUNNING_HEADER_MIN_DOCS` | `epub/chapters.py` | Docs a repeated first line must appear in to count as a running header |
-| `MIN_HEADING_KEY_CHARS` | `epub/chapters.py` | Shortest normalised heading key that can match a TOC label |
+| `DEFAULT_TOC_DEPTH` | `chapters.py` | TOC nesting level that starts a chapter |
+| `DEFAULT_MIN_CHARS` | `chapters.py` | Body chars below which a chapter is a stub and merges |
+| `MIN_TOC_COVERAGE` | `chapters.py` | Fraction of text docs the TOC must cover before it is trusted over headings |
+| `MAX_TITLE_BYTES` | `chapters.py` | Longest heading text accepted as a chapter title |
+| `RUNNING_HEADER_MIN_DOCS` | `chapters.py` | Docs a repeated first line must appear in to count as a running header |
+| `MIN_HEADING_KEY_CHARS` | `chapters.py` | Shortest normalised heading key that can match a TOC label |
 | `_HEADING_CLASSES`, `_BODY_CLASSES`, `_TABLE_CLASS` | `pdf/reader.py` | Layout classes read aloud; every other class is dropped |
 | `_FOOTNOTE_MAX_SIZE_RATIO` | `pdf/reader.py` | Largest size, relative to the main text, of a text region dropped as a mislabelled footnote |
 | `COVER_DPI` | `pdf/reader.py` | Resolution page 1 is rendered at for the cover |

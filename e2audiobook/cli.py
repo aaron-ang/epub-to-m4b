@@ -29,8 +29,8 @@ from e2audiobook.audio.ffmpeg import (
 from e2audiobook.audio.metadata import build_ffmetadata, embed_cover
 from e2audiobook.audio.vtt import write_vtt
 from e2audiobook.book import Book, Paragraph, ParagraphKind
+from e2audiobook.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
 from e2audiobook.config import load_config, resolve_cache_dir
-from e2audiobook.epub.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
 from e2audiobook.errors import EpubToM4bError
 from e2audiobook.progress import PercentSteps
 from e2audiobook.read import read_book

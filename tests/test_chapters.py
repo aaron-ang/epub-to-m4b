@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import pytest
 
 from e2audiobook.book import Chapter, Paragraph, ParagraphKind
-from e2audiobook.epub.chapters import (
+from e2audiobook.chapters import (
     SpineDoc,
     TocEntry,
     build_chapters,

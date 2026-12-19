@@ -1,6 +1,6 @@
 # epub-to-m4b
 
-Turn an EPUB into an M4B audiobook with chapter markers, cover art, and a WebVTT transcript.
+Turn an EPUB or PDF into an M4B audiobook with chapter markers, cover art, and a WebVTT transcript.
 
 [![CI](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/epub-to-m4b.svg)](https://pypi.org/project/epub-to-m4b/)
@@ -190,11 +190,22 @@ Outliers the story of success — Gladwell Malcolm (14 chapters)
 Each detected chapter becomes a chapter marker in the `.m4b`.
 
 </details>
+<details>
+<summary>How are PDFs read?</summary>
+
+[PyMuPDF](https://pymupdf.readthedocs.io)'s layout model labels each region of a page: body text, heading, table, page header, page footer, footnote, caption, picture. Body text, headings, and table rows are read; the rest is dropped by label, so running heads, page numbers, footnotes, and captions stay out of the narration. A paragraph a page break cuts in two is joined again.
+
+Chapters come from the PDF's outline (bookmarks). An outline entry points at a page, and the chapter starts at the next heading on that page that no earlier entry claimed, so a chapter that begins mid-page starts at its heading. A PDF without an outline is split at its headings.
+
+Scanned PDFs without a text layer are not read: there is no OCR.
+
+</details>
+
 
 <details>
 <summary>Chapters are split wrong. What can I change?</summary>
 
-- `--toc-depth N` (default `1`): deepest TOC level whose entries start chapters.
+- `--toc-depth N` (default `1`): deepest TOC (or PDF outline) level whose entries start chapters. A PDF's outline often puts parts at level 1 and chapters at level 2.
 - `--min-chars N` (default `200`): chapters with fewer body chars merge into the next one (a trailing stub into the previous).
 - `dump-text --chapter N --split` shows chapter `N` as the narrator will read it, normalized and split into sentences. `--max-chars` sets where long sentences are cut (default 125); set it to the engine's limit to see its clips.
 
@@ -249,4 +260,4 @@ A clip is one sentence, or several short ones packed together, so it always ends
 
 ## License
 
-[AGPL-3.0-or-later](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE).
+[AGPL-3.0-or-later](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE), as required by [PyMuPDF](https://pymupdf.readthedocs.io), which reads PDFs.

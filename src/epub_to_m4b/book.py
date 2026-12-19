@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
@@ -53,3 +55,12 @@ class AudioClip:
     @property
     def seconds(self) -> float:
         return len(self.samples) / self.sample_rate
+
+
+def file_sha256(path: Path) -> str:
+    """Hex digest of the book file; ``Book.source_sha256`` keys its work dir."""
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()

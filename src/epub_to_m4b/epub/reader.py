@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 from typing import Any
 
 from ebooklib import ITEM_COVER, ITEM_DOCUMENT, ITEM_IMAGE, epub
 
-from epub_to_m4b.book import Book
+from epub_to_m4b.book import Book, file_sha256
 from epub_to_m4b.epub.chapters import (
     DEFAULT_MIN_CHARS,
     DEFAULT_TOC_DEPTH,
@@ -39,7 +38,7 @@ def read_book(
         cover=cover,
         cover_mime=mime,
         chapters=tuple(chapters),
-        source_sha256=_sha256(path),
+        source_sha256=file_sha256(path),
     )
 
 
@@ -97,11 +96,3 @@ def _cover(ebook: Any) -> tuple[bytes | None, str | None]:
         return None, None
 
     return bytes(item.get_content()), str(item.media_type) if item.media_type else None
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()

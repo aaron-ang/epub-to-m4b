@@ -255,7 +255,7 @@ def test_convert_help_documents_every_flag(capsys: pytest.CaptureFixture[str]) -
     assert excinfo.value.code == 0
     # argparse wraps long help lines at the terminal width; compare unwrapped.
     out = " ".join(capsys.readouterr().out.split())
-    assert "paths to one or more .epub files" in out
+    assert "paths to one or more .epub or .pdf files" in out
     assert "TOC nesting level that starts a new chapter (default: 1)" in out
     assert "merge into a neighbour (default: 200)" in out
     assert "TTS engine (see README for configuration)" in out

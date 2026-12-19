@@ -4,14 +4,14 @@ version = "0.5.0"
 description = "Turn an EPUB into an M4B audiobook with a WebVTT transcript, using pluggable TTS engines."
 readme = "README.md"
 requires-python = ">=3.14"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 keywords = ["epub", "audiobook", "m4b", "tts", "text-to-speech", "webvtt"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.14",

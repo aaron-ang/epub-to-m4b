@@ -4,7 +4,7 @@ Turn an EPUB into an M4B audiobook with chapter markers, cover art, and a WebVTT
 
 [![CI](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-ang/epub-to-m4b/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/epub-to-m4b.svg)](https://pypi.org/project/epub-to-m4b/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://github.com/aaron-ang/epub-to-m4b/blob/main/pyproject.toml)
 
 ## Sample
@@ -249,4 +249,4 @@ A clip is one sentence, or several short ones packed together, so it always ends
 
 ## License
 
-[MIT](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE).
+[AGPL-3.0-or-later](https://github.com/aaron-ang/epub-to-m4b/blob/main/LICENSE).

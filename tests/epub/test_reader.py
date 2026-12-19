@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import hashlib
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
+
+import pytest
 
 from epub_to_m4b.book import ParagraphKind
 from epub_to_m4b.epub.reader import read_book, read_spine
+from epub_to_m4b.errors import EpubToM4bError
 from epub_to_m4b.synth.orchestrator import book_to_sentences
 from tests.conftest import CONTAINER_XML, COVER_BYTES
 from tests.helpers import xhtml
@@ -70,20 +74,35 @@ _EMPTY_NCX = """<?xml version="1.0" encoding="utf-8"?>
 """
 
 
-def test_text_html_spine_items_are_read(tmp_path: Path) -> None:
-    # Internet Archive scans declare their pages as text/html, which ebooklib
-    # types as unknown rather than as documents; the pages are still the book.
-    path = tmp_path / "scanned.epub"
+def _zip_epub(path: Path, opf: str, ncx: str, docs: Mapping[str, str]) -> Path:
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         zf.writestr("META-INF/container.xml", CONTAINER_XML)
-        zf.writestr("OEBPS/content.opf", _HTML_OPF)
-        zf.writestr("OEBPS/toc.ncx", _EMPTY_NCX)
-        for name in ("page_1.html", "page_2.html"):
-            zf.writestr(f"OEBPS/{name}", xhtml(f"<p>{_BODY}</p>"))
+        zf.writestr("OEBPS/content.opf", opf)
+        zf.writestr("OEBPS/toc.ncx", ncx)
+        for name, content in docs.items():
+            zf.writestr(f"OEBPS/{name}", content)
+    return path
+
+
+def _scanned_epub(path: Path, body: str) -> Path:
+    pages = {name: xhtml(body) for name in ("page_1.html", "page_2.html")}
+    return _zip_epub(path, _HTML_OPF, _EMPTY_NCX, pages)
+
+
+def test_text_html_spine_items_are_read(tmp_path: Path) -> None:
+    # Internet Archive scans declare their pages as text/html, which ebooklib
+    # types as unknown rather than as documents; the pages are still the book.
+    path = _scanned_epub(tmp_path / "scanned.epub", f"<p>{_BODY}</p>")
     assert [d.id for d in read_spine(path)] == ["p1", "p2"]
     book = read_book(path)
     assert [c.source_ids for c in book.chapters] == [("p1", "p2")]
+
+
+def test_book_without_text_raises(tmp_path: Path) -> None:
+    path = _scanned_epub(tmp_path / "empty.epub", "")
+    with pytest.raises(EpubToM4bError, match="no readable text"):
+        read_book(path)
 
 
 _NOTES_OPF = """<?xml version="1.0" encoding="utf-8"?>
@@ -137,14 +156,7 @@ def _build_noted_epub(path: Path) -> Path:
             f"<section epub:type='bibliography'><h1>Works</h1><p>{_BODY}</p></section>"
         ),
     }
-    with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
-        zf.writestr("META-INF/container.xml", CONTAINER_XML)
-        zf.writestr("OEBPS/content.opf", _NOTES_OPF)
-        zf.writestr("OEBPS/toc.ncx", _NOTES_NCX)
-        for name, content in docs.items():
-            zf.writestr(f"OEBPS/{name}", content)
-    return path
+    return _zip_epub(path, _NOTES_OPF, _NOTES_NCX, docs)
 
 
 def test_note_and_reference_chapters_are_excluded(tmp_path: Path) -> None:

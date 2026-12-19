@@ -168,7 +168,7 @@ def _read_book(path: Path, args: argparse.Namespace) -> Book | None:
     """Parse ``path``, or print why it can't be read and return ``None``."""
     try:
         return read_book(path, toc_depth=args.toc_depth, min_chars=args.min_chars)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, EpubToM4bError) as exc:
         print(f"error: cannot read {path}: {exc}", file=sys.stderr)
         return None
 

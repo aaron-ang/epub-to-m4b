@@ -12,6 +12,7 @@ from epub_to_m4b import __version__, cli
 from epub_to_m4b.book import AudioClip
 from epub_to_m4b.cli import build_parser, main
 from epub_to_m4b.config import AppConfig
+from epub_to_m4b.errors import EpubToM4bError
 from epub_to_m4b.tts.base import TTSEngine
 from epub_to_m4b.tts.http import TTSError
 from epub_to_m4b.tts.registry import create_engine
@@ -78,6 +79,17 @@ def test_dump_text_bad_chapter(tiny_epub: Path, capsys: pytest.CaptureFixture[st
 def test_missing_file_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["chapters", str(tmp_path / "nope.epub")]) == 1
     assert "cannot read" in capsys.readouterr().err
+
+
+def test_unreadable_book_exits_1(
+    tiny_epub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def no_text(*_args: object, **_kwargs: object) -> None:
+        raise EpubToM4bError("no readable text found")
+
+    monkeypatch.setattr(cli, "read_book", no_text)
+    assert main(["chapters", str(tiny_epub)]) == 1
+    assert f"cannot read {tiny_epub}: no readable text found" in capsys.readouterr().err
 
 
 def test_convert_parser_accepts_breeze_engine_and_config_flag() -> None:

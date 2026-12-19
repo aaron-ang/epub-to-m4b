@@ -8,7 +8,7 @@ from typing import Protocol
 from e2audiobook.book import Book
 from e2audiobook.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
 from e2audiobook.epub import reader as epub_reader
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 from e2audiobook.pdf import reader as pdf_reader
 
 
@@ -30,6 +30,6 @@ def read_book(
     """Read ``path`` with the reader for its extension."""
     reader = _READERS.get(path.suffix.lower())
     if reader is None:
-        raise EpubToM4bError(f"unsupported format {path.suffix!r} (expected .epub or .pdf)")
+        raise E2AudiobookError(f"unsupported format {path.suffix!r} (expected .epub or .pdf)")
 
     return reader(path, toc_depth=toc_depth, min_chars=min_chars)

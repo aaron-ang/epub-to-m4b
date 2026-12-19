@@ -28,4 +28,4 @@ jobs:
       # as a PyPI user installs it.
       - run: >-
           pixi exec -s python=3.14 -s pynini=2.1.6.post1 -s pip --
-          sh -c 'pip install dist/*.whl && epub-to-m4b --version'
+          sh -c 'pip install dist/*.whl && e2audiobook --version'

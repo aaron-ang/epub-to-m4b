@@ -1,5 +1,5 @@
 [project]
-name = "epub-to-m4b"
+name = "e2audiobook"
 version = "0.5.0"
 description = "Turn an EPUB or PDF into an M4B audiobook with a WebVTT transcript, using pluggable TTS engines."
 readme = "README.md"
@@ -31,13 +31,13 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/aaron-ang/epub-to-m4b"
-Repository = "https://github.com/aaron-ang/epub-to-m4b"
-Issues = "https://github.com/aaron-ang/epub-to-m4b/issues"
-Changelog = "https://github.com/aaron-ang/epub-to-m4b/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/aaron-ang/e2audiobook"
+Repository = "https://github.com/aaron-ang/e2audiobook"
+Issues = "https://github.com/aaron-ang/e2audiobook/issues"
+Changelog = "https://github.com/aaron-ang/e2audiobook/blob/main/CHANGELOG.md"
 
 [project.scripts]
-epub-to-m4b = "e2audiobook.cli:main"
+e2audiobook = "e2audiobook.cli:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -64,7 +64,7 @@ openfst = "1.8.4.*"
 editdistance = ">=0.8"
 
 [tool.pixi.pypi-dependencies]
-epub-to-m4b = { path = ".", editable = true }
+e2audiobook = { path = ".", editable = true }
 
 [tool.pixi.feature.dev.dependencies]
 pytest = ">=8"

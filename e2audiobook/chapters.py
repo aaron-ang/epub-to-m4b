@@ -11,7 +11,7 @@ from itertools import pairwise
 from typing import Any
 
 from e2audiobook.book import Chapter, Paragraph, ParagraphKind
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 
 # epub:type tokens marking documents that are never read aloud.
 EXCLUDED_TYPES = frozenset(
@@ -179,7 +179,7 @@ def build_chapters(
     drafts = _merge_stubs(drafts, min_chars, book_title)
     chapters = [_finish(d, n) for n, d in enumerate(drafts, start=1)]
     if not chapters:
-        raise EpubToM4bError("no readable text found")
+        raise E2AudiobookError("no readable text found")
 
     return chapters
 

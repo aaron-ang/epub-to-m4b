@@ -204,7 +204,7 @@ def test_reference_voice_is_uploaded_once_with_its_transcript(tmp_path: Path) ->
     assert (tmp_path / "voice.wav").read_bytes() in uploads[0]
     assert b"Reference words." in uploads[0]
     assert b'filename="voice.wav"' in uploads[0]
-    assert voices[0].startswith("e2m-")
+    assert voices[0].startswith("e2a-")
 
 
 def test_changed_transcript_uploads_a_new_voice(tmp_path: Path) -> None:

@@ -190,7 +190,7 @@ def test_kill_9_mid_render_then_rerun_resumes_without_resynthesizing_cached_clip
     out_dir = tmp_path / "out"
     cache_dir = tmp_path / "cache"
     clips_root = cache_dir / "clips"
-    env = {**os.environ, "E2M_CACHE_DIR": str(cache_dir)}
+    env = {**os.environ, "E2A_CACHE_DIR": str(cache_dir)}
     all_texts = _all_sentence_texts()
     text_for_key = {clip_cache_key(text): text for text in all_texts}
     assert len(text_for_key) == len(all_texts)  # every sentence is its own resume unit

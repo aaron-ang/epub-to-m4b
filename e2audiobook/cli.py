@@ -31,7 +31,7 @@ from e2audiobook.audio.vtt import write_vtt
 from e2audiobook.book import Book, Paragraph, ParagraphKind
 from e2audiobook.chapters import DEFAULT_MIN_CHARS, DEFAULT_TOC_DEPTH
 from e2audiobook.config import load_config, resolve_cache_dir
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 from e2audiobook.progress import PercentSteps
 from e2audiobook.read import read_book
 from e2audiobook.synth.cache import (
@@ -51,7 +51,7 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="epub-to-m4b",
+        prog="e2audiobook",
         description="Turn an EPUB or PDF into an M4B audiobook with a VTT transcript.",
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -110,7 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--config",
         type=Path,
         default=None,
-        help="TOML config file (default: $E2M_CONFIG or ~/.config/epub-to-m4b/config.toml)",
+        help="TOML config file (default: $E2A_CONFIG or ~/.config/e2audiobook/config.toml)",
     )
     convert.add_argument(
         "-y",
@@ -178,7 +178,7 @@ def _read_book(path: Path, args: argparse.Namespace) -> Book | None:
     """Parse ``path``, or print why it can't be read and return ``None``."""
     try:
         return read_book(path, toc_depth=args.toc_depth, min_chars=args.min_chars)
-    except (OSError, ValueError, KeyError, EpubToM4bError) as exc:
+    except (OSError, ValueError, KeyError, E2AudiobookError) as exc:
         print(f"error: cannot read {path}: {exc}", file=sys.stderr)
         return None
 
@@ -279,7 +279,7 @@ def _cmd_convert(args: argparse.Namespace) -> int:
             cache_dir = resolve_cache_dir()
             app_config = load_config(args.config, cache_dir=cache_dir)
             engine = create_engine(args.engine, app_config)
-        except EpubToM4bError as exc:
+        except E2AudiobookError as exc:
             print(f"error: {exc}", file=sys.stderr)
             failed.extend(path for path, _, _ in pending)
             pending.clear()
@@ -293,7 +293,7 @@ def _cmd_convert(args: argparse.Namespace) -> int:
                         _log(f"=== [{n}/{total}] {path}")
                     try:
                         _convert(book, slug, engine, out_dir=out_dir, cache_dir=cache_dir)
-                    except (EpubToM4bError, OSError) as exc:
+                    except (E2AudiobookError, OSError) as exc:
                         print(f"error: {exc}", file=sys.stderr)
                         failed.append(path)
 
@@ -365,7 +365,7 @@ def _interactive() -> bool:
 
 def _convert(book: Book, slug: str, engine: TTSEngine, *, out_dir: Path, cache_dir: Path) -> None:
     """Convert one book with no error handling; ``_cmd_convert`` reports
-    every :class:`EpubToM4bError` and moves on to the next book."""
+    every :class:`E2AudiobookError` and moves on to the next book."""
     out_dir.mkdir(parents=True, exist_ok=True)
     m4b_path = out_dir / f"{slug}.m4b"
     vtt_path = out_dir / f"{slug}.vtt"
@@ -422,7 +422,7 @@ def _m4b_is_current(
 
     try:
         probe = probe_chapters(m4b_path)
-    except EpubToM4bError, ValueError:
+    except E2AudiobookError, ValueError:
         return False
 
     return len(probe.get("chapters", [])) == expected_chapters
@@ -464,7 +464,7 @@ def _write_m4b(
     total = sum(durations)
 
     def write_body(tmp_m4b: Path) -> None:
-        with tempfile.TemporaryDirectory(prefix="epub-to-m4b-") as tmp_name:
+        with tempfile.TemporaryDirectory(prefix="e2audiobook-") as tmp_name:
             tmp_dir = Path(tmp_name)
             list_path = tmp_dir / "concat.txt"
             list_path.write_text(concat_list(chapter_files), encoding="utf-8")

@@ -37,10 +37,10 @@ from typing import Self
 
 import httpx
 
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 
 
-class SidecarError(EpubToM4bError):
+class SidecarError(E2AudiobookError):
     """The local TTS server could not be started or never reported healthy."""
 
 

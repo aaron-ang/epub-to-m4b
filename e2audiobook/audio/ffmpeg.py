@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, cast
 
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 
 FFMPEG = "ffmpeg"
 FFPROBE = "ffprobe"
@@ -28,11 +28,11 @@ AAC_BITRATE = "96k"
 LOUDNESS_TARGET_LUFS = -16.0
 
 
-class FFmpegNotFoundError(EpubToM4bError):
+class FFmpegNotFoundError(E2AudiobookError):
     """ffmpeg and/or ffprobe is not on PATH."""
 
 
-class FFmpegError(EpubToM4bError):
+class FFmpegError(E2AudiobookError):
     """An ffmpeg/ffprobe invocation could not run or exited non-zero; the
     message carries the command name and the tool's stderr."""
 

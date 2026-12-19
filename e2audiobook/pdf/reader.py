@@ -28,7 +28,7 @@ from e2audiobook.chapters import (
     build_chapters,
     heading_key,
 )
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 from e2audiobook.text.split import ends_sentence
 
 # Layout classes read aloud, by the paragraph kind they become. Every other
@@ -57,7 +57,7 @@ def read_book(
         try:
             layout = document_layout.parse_document(doc, use_ocr=document_layout.OCRMode.NEVER)
         except (RuntimeError, pymupdf.mupdf.FzErrorBase) as exc:  # a damaged page
-            raise EpubToM4bError(f"not a readable PDF: {exc}") from exc
+            raise E2AudiobookError(f"not a readable PDF: {exc}") from exc
 
         body_size = _main_size(
             b for page in layout.pages for b in page.boxes if b.boxclass == _TEXT_CLASS
@@ -87,19 +87,19 @@ def _open(path: Path) -> pymupdf.Document:
     try:
         doc = pymupdf.open(path)
     except RuntimeError as exc:  # pymupdf.FileDataError and friends
-        raise EpubToM4bError(f"not a readable PDF: {exc}") from exc
+        raise E2AudiobookError(f"not a readable PDF: {exc}") from exc
 
     if not doc.is_pdf:
         doc.close()
-        raise EpubToM4bError("not a PDF")
+        raise E2AudiobookError("not a PDF")
 
     if doc.needs_pass:
         doc.close()
-        raise EpubToM4bError("PDF is password-protected")
+        raise E2AudiobookError("PDF is password-protected")
 
     if not doc.page_count:
         doc.close()
-        raise EpubToM4bError("PDF has no pages")
+        raise E2AudiobookError("PDF has no pages")
 
     return doc
 

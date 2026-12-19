@@ -24,7 +24,7 @@ from pathlib import Path
 
 from e2audiobook.audio.assemble import assemble_chapter
 from e2audiobook.book import AudioClip, Book, Paragraph, ParagraphKind, Sentence
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 from e2audiobook.progress import PercentSteps
 from e2audiobook.synth import cache
 from e2audiobook.synth.batching import PendingClip, make_batches
@@ -34,7 +34,7 @@ from e2audiobook.text.split import CLOSERS, DEFAULT_MAX_CHARS, split_paragraph
 from e2audiobook.tts.base import TTSEngine
 
 
-class SynthesisError(EpubToM4bError):
+class SynthesisError(E2AudiobookError):
     """The cache lost a clip between synthesis and chapter assembly; a rerun
     synthesizes it again."""
 

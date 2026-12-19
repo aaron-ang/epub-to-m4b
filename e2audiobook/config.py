@@ -3,8 +3,8 @@
 Resolution order for *which* file to read (first match wins):
 
 1. an explicit ``--config`` path passed on the CLI
-2. the ``E2M_CONFIG`` environment variable
-3. ``~/.config/epub-to-m4b/config.toml`` (fine if it doesn't exist)
+2. the ``E2A_CONFIG`` environment variable
+3. ``~/.config/e2audiobook/config.toml`` (fine if it doesn't exist)
 
 Only ``[engine.<name>]`` tables are understood. Each engine keeps its own
 frozen config dataclass (``BreezeConfig``, ``DramaConfig``, ``OpenAIConfig``,
@@ -28,7 +28,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, cast, get_args, get_origin, get_type_hints
 
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 from e2audiobook.tts.breeze import BreezeConfig
 from e2audiobook.tts.deepgram import DeepgramConfig
 from e2audiobook.tts.drama import DramaConfig
@@ -38,15 +38,15 @@ from e2audiobook.tts.openai_compat import OpenAIConfig
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
-_CONFIG_ENV_VAR = "E2M_CONFIG"
-_CACHE_DIR_ENV_VAR = "E2M_CACHE_DIR"
-DEFAULT_CONFIG_PATH = Path("~/.config/epub-to-m4b/config.toml").expanduser()
+_CONFIG_ENV_VAR = "E2A_CONFIG"
+_CACHE_DIR_ENV_VAR = "E2A_CACHE_DIR"
+DEFAULT_CONFIG_PATH = Path("~/.config/e2audiobook/config.toml").expanduser()
 # Not read from TOML (it's not a per-engine tuning knob, it's where *this*
 # tool keeps its own state) - matches the resume cache layout documented in
-# AGENTS.md/epub-to-m4b.md: ~/.cache/epub-to-m4b/clips/... . BreezeEngine
+# AGENTS.md: ~/.cache/e2audiobook/clips/... . BreezeEngine
 # additionally keeps its spawned server's log and reference-voice wav under
 # here (cache_dir / "breeze").
-DEFAULT_CACHE_DIR = Path("~/.cache/epub-to-m4b").expanduser()
+DEFAULT_CACHE_DIR = Path("~/.cache/e2audiobook").expanduser()
 
 _BREEZE_REQUIRED = ("command",)
 _DRAMA_REQUIRED = ("command", "reference_audio", "reference_text")
@@ -54,7 +54,7 @@ _OPENAI_REQUIRED = ("base_url", "model", "voice")
 _ELEVENLABS_REQUIRED = ("voice_id",)
 
 
-class ConfigError(EpubToM4bError):
+class ConfigError(E2AudiobookError):
     """A user-facing config problem: bad path, malformed TOML, missing keys."""
 
 
@@ -77,7 +77,7 @@ class AppConfig:
 
 
 def resolve_config_path(cli_path: Path | None) -> Path:
-    """CLI flag > ``E2M_CONFIG`` env var > default path, in that order."""
+    """CLI flag > ``E2A_CONFIG`` env var > default path, in that order."""
     if cli_path is not None:
         return cli_path.expanduser()
 
@@ -89,9 +89,9 @@ def resolve_config_path(cli_path: Path | None) -> Path:
 
 
 def resolve_cache_dir() -> Path:
-    """``E2M_CACHE_DIR`` env var override of ``DEFAULT_CACHE_DIR`` - lets the
-    resume clip cache live somewhere other than ``~/.cache/epub-to-m4b``
-    without a config file, same override precedent as ``E2M_CONFIG``. Handy
+    """``E2A_CACHE_DIR`` env var override of ``DEFAULT_CACHE_DIR`` - lets the
+    resume clip cache live somewhere other than ``~/.cache/e2audiobook``
+    without a config file, same override precedent as ``E2A_CONFIG``. Handy
     for tests that must not touch a real user cache, and for anyone who
     wants the cache on a different disk.
     """
@@ -255,7 +255,7 @@ def load_config(cli_path: Path | None, *, cache_dir: Path = DEFAULT_CACHE_DIR) -
 
     A missing env/default-resolved path just means "no config" (every engine
     field stays ``None`` - fine, silence/tone don't need one). An explicit
-    ``--config`` path (or ``E2M_CONFIG``) that doesn't exist, malformed TOML,
+    ``--config`` path (or ``E2A_CONFIG``) that doesn't exist, malformed TOML,
     or an engine table with unknown or missing required keys are all
     ``ConfigError``. A present-but-empty table still yields that engine's
     all-defaults config.

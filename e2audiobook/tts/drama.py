@@ -159,7 +159,7 @@ class DramaEngine(TTSEngine):
         # Content-addressed, so a changed reference or transcript is a new
         # upload rather than a stale voice reused under the same name.
         voice_digest = fingerprint_digest(self._ref_sha256, self.config.reference_text)
-        self._voice = f"e2m-{voice_digest[:16]}"
+        self._voice = f"e2a-{voice_digest[:16]}"
         try:
             ref_seconds = sf.info(io.BytesIO(self._ref_bytes)).duration
         except (sf.LibsndfileError, RuntimeError) as exc:
@@ -297,7 +297,7 @@ class DramaEngine(TTSEngine):
             url,
             data={
                 "name": self._voice,
-                "consent": "epub-to-m4b",
+                "consent": "e2audiobook",
                 "ref_text": self.config.reference_text,
             },
             files={"audio_sample": (filename, self._ref_bytes, mime)},

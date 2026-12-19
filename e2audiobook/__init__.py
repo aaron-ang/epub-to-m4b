@@ -3,7 +3,7 @@
 from importlib.metadata import PackageNotFoundError, version
 
 try:
-    __version__ = version("epub-to-m4b")
+    __version__ = version("e2audiobook")
 except PackageNotFoundError:
     # Running from a source checkout that was never installed, so there is no
     # dist-info to read; PEP 440 local-version marker instead of a stale literal.

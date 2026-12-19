@@ -21,9 +21,9 @@ epub/reader ─> chapters      ─> text/normalize + split ─> synth/orchestrat
 | `cli.py`             | argparse: `chapters` / `dump-text` / `convert` (many books, one engine, failures skipped, chapter preview + confirm); atomic encode |
 | `config.py`          | Config path resolution; `[engine.*]` tables -> `AppConfig`     |
 | `book.py`            | `Book`, `Chapter`, `Paragraph`, `Sentence`, `AudioClip`        |
-| `errors.py`          | `EpubToM4bError`: base for user-facing errors; CLI exit 1      |
+| `errors.py`          | `E2AudiobookError`: base for user-facing errors; CLI exit 1      |
 | `progress.py`        | `PercentSteps`: gates progress lines to every N percent        |
-| `read.py`            | Extension -> reader (`BookReader` protocol); unknown extension is an `EpubToM4bError` |
+| `read.py`            | Extension -> reader (`BookReader` protocol); unknown extension is an `E2AudiobookError` |
 | `chapters.py`        | `SpineDoc`s + `TocEntry`s -> `Chapter`s, shared by both readers: TOC/heading chaptering; a TOC `#fragment` mid-document splits it there (`SpineDoc.anchors`) |
 | `epub/`              | ebooklib + BeautifulSoup -> `SpineDoc`s + `TocEntry`s -> `Book` |
 | `pdf/`               | PyMuPDF layout model -> `Book`: regions kept or dropped by layout class; the whole PDF is one `SpineDoc`, cut at outline entries (each claims the next heading on its page that its title matches, else the next one) |
@@ -104,7 +104,7 @@ Engine notes:
 | Engine                             | Notes                                                                                                                                          |
 |------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
 | `breeze`                           | Model is the last `command` arg (local dir or HF repo id, resolved by breeze-tts); server started with `breeze-tts-server`; `GET /v1/model` reports `frame_rate`, `model_digest`, `max_new_tokens`, `max_batch_texts` (`ServerInfo`; 404 or bad field = wrong server); fingerprint uses `model_digest` + reference wav hash; first-pass token cap from `frame_rate`, clamped to `max_new_tokens`, `resynthesize` uses seed + round, capped like the first pass unless `capped=False`; `clip_miss` is the duration window (never cuts) from `tts/guard.py` via `RunawayPolicy`; 409 busy-wait via `SidecarPolicy` |
-| `drama`                            | Fish Audio Drama 3 on `vllm serve <model> --omni` (vLLM-Omni); `GET /v1/models` must list `model` with its `max_model_len` (else wrong server); each request's budget is `max_model_len` minus its prompt rows (reference frames + transcript and text UTF-8 bytes + `_TEMPLATE_ROWS`), at most `_MAX_NEW_TOKENS`; reference voice uploaded once via `POST /v1/audio/voices` as `e2m-<digest of audio + transcript>` (skipped when `GET /v1/audio/voices` lists it), so the server encodes it once; one text per `POST /v1/audio/speech` with `voice`, `seed`, `max_new_tokens` (codec frames, 44100/2048 Hz), `response_format=pcm`; `synthesize` posts a batch's texts concurrently and the server batches them on the GPU; per-text token cap from `tts/guard.py` clamped to that budget, uncapped reseeds get the whole budget, `resynthesize` uses seed + round; fingerprint uses `model`, reference wav hash + text, seed; no busy-wait |
+| `drama`                            | Fish Audio Drama 3 on `vllm serve <model> --omni` (vLLM-Omni); `GET /v1/models` must list `model` with its `max_model_len` (else wrong server); each request's budget is `max_model_len` minus its prompt rows (reference frames + transcript and text UTF-8 bytes + `_TEMPLATE_ROWS`), at most `_MAX_NEW_TOKENS`; reference voice uploaded once via `POST /v1/audio/voices` as `e2a-<digest of audio + transcript>` (skipped when `GET /v1/audio/voices` lists it), so the server encodes it once; one text per `POST /v1/audio/speech` with `voice`, `seed`, `max_new_tokens` (codec frames, 44100/2048 Hz), `response_format=pcm`; `synthesize` posts a batch's texts concurrently and the server batches them on the GPU; per-text token cap from `tts/guard.py` clamped to that budget, uncapped reseeds get the whole budget, `resynthesize` uses seed + round; fingerprint uses `model`, reference wav hash + text, seed; no busy-wait |
 | `openai`, `elevenlabs`, `deepgram` | `tts/http.py` retry                                                                                                                            |
 | `silence`, `tone`                  | none                                                                                                                                           |
 
@@ -126,8 +126,8 @@ Engine notes:
 <out_dir>/.work/<book_sha256[:16]>/encode.json
 ```
 
-- `cache_dir` defaults to `~/.cache/epub-to-m4b`; `E2M_CACHE_DIR` overrides it. Tests must set it to a tmp dir.
-- `nemo/` holds NeMo's compiled grammars, one dir per language, built by the first normalization in that language that finds none. `E2M_NEMO_CACHE_DIR` replaces `<cache_dir>/nemo`; the test session points it at pytest's cache dir and builds the English normalizer once.
+- `cache_dir` defaults to `~/.cache/e2audiobook`; `E2A_CACHE_DIR` overrides it. Tests must set it to a tmp dir.
+- `nemo/` holds NeMo's compiled grammars, one dir per language, built by the first normalization in that language that finds none. `E2A_NEMO_CACHE_DIR` replaces `<cache_dir>/nemo`; the test session points it at pytest's cache dir and builds the English normalizer once.
 - Clips are shared across books. The chapter work dir is per book and per `out_dir`.
 - `text` is the exact string passed to `engine.synthesize`. Gaps are added at assembly, never baked into a clip; clips are cached untrimmed.
 - The chapter manifest records engine fingerprint, sample rate, clip keys, gaps, offsets, duration. Any mismatch re-assembles the chapter.

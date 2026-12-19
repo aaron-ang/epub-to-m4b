@@ -14,7 +14,7 @@ from e2audiobook import __version__, cli
 from e2audiobook.book import AudioClip
 from e2audiobook.cli import build_parser, main
 from e2audiobook.config import AppConfig
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 from e2audiobook.tts.base import TTSEngine
 from e2audiobook.tts.http import TTSError
 from e2audiobook.tts.registry import create_engine
@@ -22,7 +22,7 @@ from tests.conftest import build_epub
 
 
 def test_parser_builds() -> None:
-    assert build_parser().prog == "epub-to-m4b"
+    assert build_parser().prog == "e2audiobook"
 
 
 def test_no_command_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
@@ -87,7 +87,7 @@ def test_unreadable_book_exits_1(
     tiny_epub: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def no_text(*_args: object, **_kwargs: object) -> None:
-        raise EpubToM4bError("no readable text found")
+        raise E2AudiobookError("no readable text found")
 
     monkeypatch.setattr(cli, "read_book", no_text)
     assert main(["chapters", str(tiny_epub)]) == 1
@@ -267,7 +267,7 @@ def test_convert_help_documents_every_flag(capsys: pytest.CaptureFixture[str]) -
 def test_version_flag_prints_installed_package_version(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert __version__ == importlib.metadata.version("epub-to-m4b")
+    assert __version__ == importlib.metadata.version("e2audiobook")
     with pytest.raises(SystemExit) as excinfo:
         main(["--version"])
     assert excinfo.value.code == 0
@@ -460,7 +460,7 @@ def setup_stops(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make convert stop at engine setup, so a test sees whether it got there."""
 
     def stop() -> None:
-        raise EpubToM4bError("setup reached")
+        raise E2AudiobookError("setup reached")
 
     monkeypatch.setattr(cli, "require_ffmpeg", stop)
 

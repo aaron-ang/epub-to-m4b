@@ -24,9 +24,9 @@ def _write(path: Path, text: str) -> Path:
 def test_load_config_missing_default_path_yields_no_breeze(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Not explicitly requested (no --config, no E2M_CONFIG) - a missing file
+    # Not explicitly requested (no --config, no E2A_CONFIG) - a missing file
     # at the default location just means "no config", not an error.
-    monkeypatch.delenv("E2M_CONFIG", raising=False)
+    monkeypatch.delenv("E2A_CONFIG", raising=False)
     monkeypatch.setattr("e2audiobook.config.DEFAULT_CONFIG_PATH", tmp_path / "nope.toml")
     assert load_config(None) == AppConfig(breeze=None)
 
@@ -34,7 +34,7 @@ def test_load_config_missing_default_path_yields_no_breeze(
 def test_load_config_explicit_path_via_env_var_missing_raises(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("E2M_CONFIG", str(tmp_path / "nope.toml"))
+    monkeypatch.setenv("E2A_CONFIG", str(tmp_path / "nope.toml"))
     with pytest.raises(ConfigError, match="not found"):
         load_config(None)
 
@@ -160,10 +160,10 @@ def test_resolve_config_path_cli_beats_env_beats_default(
     cli_path = tmp_path / "cli.toml"
     env_path = tmp_path / "env.toml"
 
-    monkeypatch.delenv("E2M_CONFIG", raising=False)
+    monkeypatch.delenv("E2A_CONFIG", raising=False)
     assert resolve_config_path(None) == DEFAULT_CONFIG_PATH
 
-    monkeypatch.setenv("E2M_CONFIG", str(env_path))
+    monkeypatch.setenv("E2A_CONFIG", str(env_path))
     assert resolve_config_path(None) == env_path
 
     assert resolve_config_path(cli_path) == cli_path

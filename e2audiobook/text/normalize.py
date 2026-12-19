@@ -24,7 +24,7 @@ _NEMO_PACKAGE = "nemo-text-processing"
 _NEMO_LOGGER = "NeMo-text-processing"
 # Replaces <cache_dir>/nemo, so separate runs can share compiled grammars
 # while keeping their clip caches apart.
-_NEMO_CACHE_ENV_VAR = "E2M_NEMO_CACHE_DIR"
+_NEMO_CACHE_ENV_VAR = "E2A_NEMO_CACHE_DIR"
 
 
 class _Normalizer(Protocol):
@@ -33,7 +33,7 @@ class _Normalizer(Protocol):
 
 def nemo_cache_dir(lang: str) -> Path:
     """Where NeMo keeps one language's compiled grammars:
-    ``<E2M_NEMO_CACHE_DIR or cache_dir/nemo>/<package version>/<lang>``. NeMo
+    ``<E2A_NEMO_CACHE_DIR or cache_dir/nemo>/<package version>/<lang>``. NeMo
     loads any grammar file it finds under its cache dir by name, and two
     languages can use the same file name."""
     value = os.environ.get(_NEMO_CACHE_ENV_VAR)

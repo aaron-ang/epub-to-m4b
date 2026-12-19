@@ -25,7 +25,7 @@ import httpx
 import numpy as np
 
 from e2audiobook.book import AudioClip
-from e2audiobook.errors import EpubToM4bError
+from e2audiobook.errors import E2AudiobookError
 from e2audiobook.tts.base import pcm16_to_float32
 
 _RETRYABLE_STATUSES = frozenset({httpx.codes.REQUEST_TIMEOUT, httpx.codes.TOO_MANY_REQUESTS})
@@ -34,7 +34,7 @@ _BODY_EXCERPT_CHARS = 200
 _TIMEOUT = httpx.Timeout(120.0, connect=10.0)
 
 
-class TTSError(EpubToM4bError):
+class TTSError(E2AudiobookError):
     """A TTS request failed for good: retries exhausted, a status the
     server will not recover from, or a malformed response body."""
 

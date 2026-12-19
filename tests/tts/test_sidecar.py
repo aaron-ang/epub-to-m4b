@@ -4,6 +4,7 @@ import itertools
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import httpx
@@ -482,9 +483,9 @@ def test_sidecar_client_drops_idle_connections_before_the_server(
     seen: list[httpx.Limits] = []
     real_client = httpx.Client
 
-    def recording_client(*, limits: httpx.Limits, **kwargs: object) -> httpx.Client:
+    def recording_client(*, limits: httpx.Limits, **kwargs: Any) -> httpx.Client:
         seen.append(limits)
-        return real_client(limits=limits, **kwargs)  # type: ignore[arg-type]
+        return real_client(limits=limits, **kwargs)
 
     monkeypatch.setattr(sidecar.httpx, "Client", recording_client)
     policy = sidecar.SidecarPolicy(keepalive_expiry=1.5)
@@ -502,9 +503,9 @@ def test_sidecar_client_without_a_cap_keeps_httpx_pool_defaults(
     seen: list[httpx.Limits] = []
     real_client = httpx.Client
 
-    def recording_client(*, limits: httpx.Limits, **kwargs: object) -> httpx.Client:
+    def recording_client(*, limits: httpx.Limits, **kwargs: Any) -> httpx.Client:
         seen.append(limits)
-        return real_client(limits=limits, **kwargs)  # type: ignore[arg-type]
+        return real_client(limits=limits, **kwargs)
 
     monkeypatch.setattr(sidecar.httpx, "Client", recording_client)
     sidecar.sidecar_client(sidecar.DEFAULT_SIDECAR_POLICY).close()

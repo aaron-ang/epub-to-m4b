@@ -289,7 +289,7 @@ class BreezeEngine(TTSEngine):
     def _synthesize_chunk(
         self, chunk: Sequence[str], *, seed: int, max_new_tokens: int
     ) -> list[AudioClip]:
-        data = {
+        data: dict[str, object] = {
             "texts": json.dumps(list(chunk)),
             "instruction": self.config.instruction,
             "cfg_scale": self.config.cfg_scale,

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http import HTTPMethod
 
 import httpx
@@ -44,13 +44,10 @@ def _openai(
     sleep: Callable[[float], None] = lambda _s: None,
     **overrides: object,
 ) -> OpenAIEngine:
-    fields: dict[str, object] = {
-        "base_url": "https://api.openai.com/",
-        "model": "gpt-4o-mini-tts",
-        "voice": "alloy",
-    }
-    fields.update(overrides)
-    config = OpenAIConfig(**fields)  # type: ignore[arg-type]
+    defaults = OpenAIConfig(
+        base_url="https://api.openai.com/", model="gpt-4o-mini-tts", voice="alloy"
+    )
+    config = replace(defaults, **overrides)
     return OpenAIEngine(config, api_key=api_key, transport=transport, sleep=sleep)
 
 
@@ -61,9 +58,7 @@ def _elevenlabs(
     sleep: Callable[[float], None] = lambda _s: None,
     **overrides: object,
 ) -> ElevenLabsEngine:
-    fields: dict[str, object] = {"voice_id": "voice123"}
-    fields.update(overrides)
-    config = ElevenLabsConfig(**fields)  # type: ignore[arg-type]
+    config = replace(ElevenLabsConfig(voice_id="voice123"), **overrides)
     return ElevenLabsEngine(config, api_key=api_key, transport=transport, sleep=sleep)
 
 
@@ -74,7 +69,7 @@ def _deepgram(
     sleep: Callable[[float], None] = lambda _s: None,
     **overrides: object,
 ) -> DeepgramEngine:
-    config = DeepgramConfig(**overrides)  # type: ignore[arg-type]
+    config = replace(DeepgramConfig(), **overrides)
     return DeepgramEngine(config, api_key=api_key, transport=transport, sleep=sleep)
 
 
